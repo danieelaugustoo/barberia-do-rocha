@@ -22,6 +22,13 @@ describe("cancelDeadline (tabela de 01, 1.7; atendimentos na terça 2027-01-19)"
     expect(cancelDeadline(at("2027-01-19", time), s)).toEqual(at(deadlineDate, deadlineTime));
   });
 
+  it("I1: configurações no formato do Postgres (08:00:00 e 22:00:00) dão o mesmo prazo", () => {
+    const pg = { ...s, cancelEarliestTime: "08:00:00", cancelPreviousDayTime: "22:00:00" };
+    expect(cancelDeadline(at("2027-01-19", "13:00"), pg)).toEqual(at("2027-01-19", "08:00"));
+    expect(cancelDeadline(at("2027-01-19", "12:50"), pg)).toEqual(at("2027-01-18", "22:00"));
+    expect(cancelDeadline(at("2027-01-19", "09:00"), pg)).toEqual(at("2027-01-18", "22:00"));
+  });
+
   it("virada de mês: atendimento em 01/02 às 09:00 → prazo 31/01 às 22:00", () => {
     expect(cancelDeadline(at("2027-02-01", "09:00"), s)).toEqual(at("2027-01-31", "22:00"));
   });

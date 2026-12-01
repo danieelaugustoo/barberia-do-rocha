@@ -15,9 +15,31 @@ const domainRestrictions = {
     { name: "react-dom", message: msgDomain },
     { name: "pg", message: msgDomain },
     { name: "drizzle-orm", message: msgDomain },
+    { name: "better-auth", message: msgDomain },
+    // Entrada/saída e relógio: só a borda (application/infra) conhece.
+    ...["fs", "path", "os", "child_process", "http", "https", "net"].map((name) => ({
+      name,
+      message: msgDomain,
+    })),
+    { name: "@/shared/time", importNames: ["systemClock"], message: msgDomain },
   ],
   patterns: [
-    { group: ["next/*", "react/*", "react-dom/*", "drizzle-orm/*"], message: msgDomain },
+    {
+      group: [
+        "next/*",
+        "react/*",
+        "react-dom/*",
+        "drizzle-orm/*",
+        "better-auth/*",
+        "@better-auth/*",
+        "node:*",
+      ],
+      message: msgDomain,
+    },
+    {
+      group: ["@/shared/env", "@/shared/env-schema", "@/shared/time/clock", "server-only"],
+      message: msgDomain,
+    },
     { group: ["@/shared/db", "@/shared/db/*"], message: msgDomain },
     { group: ["**/application", "**/application/*", "**/infra", "**/infra/*"], message: msgDomain },
   ],
@@ -85,6 +107,14 @@ const eslintConfig = defineConfig([
         {
           selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
           message: "domain/ não lê o relógio: receba `now` por parâmetro.",
+        },
+        {
+          selector: "CallExpression[callee.name='Date']",
+          message: "domain/ não lê o relógio: receba `now` por parâmetro.",
+        },
+        {
+          selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+          message: "domain/ é determinístico: nada de Math.random().",
         },
       ],
     },

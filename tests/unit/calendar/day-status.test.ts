@@ -56,9 +56,13 @@ describe("dayStatus", () => {
     expect(dayStatus("2028-07-09", open, [0]).closed).toBe(true);
   });
 
-  it("lembrete de Dia das Mães no sábado anterior", () => {
-    expect(dayStatus("2027-05-08", [], [0]).reminders).toEqual(["Dia das Mães"]);
-    expect(dayStatus("2027-05-07", [], [0]).reminders).toEqual([]);
+  it("I7: lembrete de Dia das Mães aparece na semana anterior, não só na véspera", () => {
+    // Dia das Mães 2027 = domingo 09/05.
+    expect(dayStatus("2027-05-02", [], [0]).reminders).toEqual(["Dia das Mães"]); // 7 dias antes
+    expect(dayStatus("2027-05-05", [], [0]).reminders).toEqual(["Dia das Mães"]);
+    expect(dayStatus("2027-05-08", [], [0]).reminders).toEqual(["Dia das Mães"]); // sábado
+    expect(dayStatus("2027-05-01", [], [0]).reminders).toEqual([]); // 8 dias antes: cedo demais
+    expect(dayStatus("2027-05-09", [], [0]).reminders).toEqual([]); // no próprio dia já passou
   });
 
   it("lembrete e aviso na virada de ano: 31/12 vê o ano seguinte", () => {

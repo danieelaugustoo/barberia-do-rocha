@@ -6,6 +6,7 @@ import {
   formatDateLong,
   formatTime,
   localToUtc,
+  timeToMinutes,
   toLocalDate,
   toLocalTime,
   weekdayOf,
@@ -26,6 +27,13 @@ describe("tempo no fuso de São Paulo", () => {
     expect(addDays("2027-02-28", 1)).toBe("2027-03-01");
     expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
     expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+  });
+
+  it("I1: aceita hora com segundos (coluna time do Postgres devolve 08:00:00)", () => {
+    expect(localToUtc("2027-01-15", "09:00:00").toISOString()).toBe("2027-01-15T12:00:00.000Z");
+    expect(timeToMinutes("08:00:00")).toBe(480);
+    expect(timeToMinutes("22:00")).toBe(1320);
+    expect(() => localToUtc("2027-01-15", "9h")).toThrow();
   });
 
   it("diferença em minutos", () => {

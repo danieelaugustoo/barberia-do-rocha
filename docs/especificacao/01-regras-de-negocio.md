@@ -51,7 +51,7 @@ passos:
      reason ∈ { NO_PLAN, PLAN_NOT_ALLOWED_IN_PERIOD, PLAN_OVERDUE, NO_CREDITS_LEFT }
 ```
 
-O `reason` existe para a interface explicar o preço ao cliente (ver textos em `07-ui-ux.md`).
+O `reason` existe para a interface explicar o preço ao cliente (ver textos em `07-ui-ux.md`). Em mês cuja regra não permite plano (dezembro) o motivo é sempre `PLAN_NOT_ALLOWED_IN_PERIOD`, **mesmo sem período**: ninguém tem período nesse mês, então `NO_PLAN` ali diria ao cliente que o plano "ainda será ativado", o que é falso.
 
 ### Invariantes
 - O preço é calculado **no servidor** no momento da criação e **gravado no atendimento** (snapshot: `price_cents`, `price_rule_id`, `payment_kind`). Mudar uma regra depois **não altera** atendimentos já criados. As únicas mudanças de tipo de pagamento depois de criado são as conversões automáticas de 1.3, sempre registradas na auditoria.
@@ -175,6 +175,7 @@ COMPLETED ⇄ NO_SHOW e PAID ⇄ PENDING   (só admin/barbeiro, até 7 dias depo
 - `payment_status` do atendimento: `NOT_APPLICABLE` (plano, falta ou cancelado), `PENDING` ou `PAID`.
 - Avulso pendente aparece na ficha do cliente e no relatório ("A receber"). O barbeiro marca "Recebido" quando o cliente pagar.
 - `CANCELLED` é final. O status nunca volta para `CONFIRMED`.
+- **Concluir e marcar falta só valem a partir do início do atendimento**; cancelar (admin) só **antes** do início. Um toque errado num horário futuro consumiria crédito, contaria para o alerta de faltas e manteria o horário ocupado.
 - **Faltas:**
   - consomem o crédito do mensalista;
   - do avulso, só ficam registradas;

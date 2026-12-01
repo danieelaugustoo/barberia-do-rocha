@@ -45,8 +45,10 @@ export function quote(input: {
     reason,
   });
 
-  if (period === null || period.status === "CANCELLED") return single("NO_PLAN");
+  // Em mês sem plano (dezembro) ninguém tem período (canActivatePeriod impede): o motivo honesto é
+  // "o plano não vale", não "ainda sem plano".
   if (!rule.planAllowed) return single("PLAN_NOT_ALLOWED_IN_PERIOD");
+  if (period === null || period.status === "CANCELLED") return single("NO_PLAN");
   if (!creditsUsable(period, localDate, input.planPaymentDueDay)) return single("PLAN_OVERDUE");
   if (period.creditsUsed >= period.creditsTotal) return single("NO_CREDITS_LEFT");
   return {

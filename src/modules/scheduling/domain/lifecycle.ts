@@ -7,6 +7,7 @@ export type ApptState = {
   status: AppointmentStatus;
   paymentKind: PaymentKind;
   paymentStatus: PaymentStatus;
+  startsAt: Date;
   endsAt: Date;
 };
 
@@ -20,20 +21,38 @@ const invalid = (a: ApptState): never => {
 const paymentFor = (a: ApptState, paid: boolean): PaymentStatus =>
   a.paymentKind === "PLAN_CREDIT" ? "NOT_APPLICABLE" : paid ? "PAID" : "PENDING";
 
-export function complete(a: ApptState, paid: boolean): Outcome {
-  if (a.status !== "CONFIRMED") return invalid(a);
+/** Concluir e marcar falta só valem a partir do início (01, 1.7): um toque errado num horário futuro
+ * consumiria crédito, contaria para o alerta de faltas e manteria o horário ocupado. */
+const started = (a: ApptState, now: Date) => now.getTime() >= a.startsAt.getTime();
+
+export function complete(a: ApptState, paid: boolean, now: Date): Outcome {
+  if (a.status !== "CONFIRMED" || !started(a, now)) return invalid(a);
   return { status: "COMPLETED", paymentStatus: paymentFor(a, paid) };
 }
 
-export function markNoShow(a: ApptState): { status: "NO_SHOW"; paymentStatus: "NOT_APPLICABLE" } {
-  if (a.status !== "CONFIRMED") return invalid(a);
+export function markNoShow(
+  a: ApptState,
+  now: Date,
+): { status: "NO_SHOW"; paymentStatus: "NOT_APPLICABLE" } {
+  if (a.status !== "CONFIRMED" || !started(a, now)) return invalid(a);
   return { status: "NO_SHOW", paymentStatus: "NOT_APPLICABLE" };
 }
 
 /** Job das 23h59: confirmado que já terminou vira concluído e (avulso) pago. */
 export function closeDay(a: ApptState, now: Date): Outcome | null {
   if (a.status !== "CONFIRMED" || a.endsAt.getTime() > now.getTime()) return null;
-  return complete(a, true);
+  return complete(a, true, now);
+}
+
+/** Admin/barbeiro cancela qualquer atendimento confirmado, mas só ANTES do início (01, 1.7). */
+export function canAdminCancel(
+  a: Pick<ApptState, "status" | "startsAt">,
+  now: Date,
+): { ok: true } | { ok: false; code: "INVALID_TRANSITION" } {
+  if (a.status !== "CONFIRMED" || now.getTime() >= a.startsAt.getTime()) {
+    return { ok: false, code: "INVALID_TRANSITION" };
+  }
+  return { ok: true };
 }
 
 const DAY = 86_400_000;

@@ -8,6 +8,7 @@ export type {
 export { cancelDeadline, canClientCancel, type CancelSettings } from "./domain/cancellation";
 export { checkClientLimits, weekRange } from "./domain/limits";
 export {
+  canAdminCancel,
   closeDay,
   complete,
   correct,

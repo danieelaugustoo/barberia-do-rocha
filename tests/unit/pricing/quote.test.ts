@@ -19,7 +19,12 @@ const errorOf = (fn: () => unknown) => {
 describe("quote (tabela 1.10)", () => {
   it.each([
     ["caso 1", "2026-11-16 10:00", null, { kind: "SINGLE", priceCents: 2500, reason: "NO_PLAN" }],
-    ["caso 2", "2026-12-15 10:00", null, { kind: "SINGLE", priceCents: 3500, reason: "NO_PLAN" }],
+    [
+      "caso 2",
+      "2026-12-15 10:00",
+      null,
+      { kind: "SINGLE", priceCents: 3500, reason: "PLAN_NOT_ALLOWED_IN_PERIOD" },
+    ],
     [
       "caso 3",
       "2026-11-10 10:00",
@@ -100,8 +105,18 @@ describe("quote (tabela 1.10)", () => {
     expect(q("2026-12-31 23:00", period({ month: "2027-01-01" }))).toMatchObject({
       kind: "SINGLE",
       priceCents: 3500,
+      reason: "PLAN_NOT_ALLOWED_IN_PERIOD", // 31/12 local é dezembro: plano não vale
+    });
+    // Mesmo descuido em mês com plano: o período de fevereiro não vale para 31/01 local.
+    expect(q("2027-01-31 23:00", period({ month: "2027-02-01" }))).toMatchObject({
+      kind: "SINGLE",
       reason: "NO_PLAN",
     });
+  });
+
+  it("I2: em mês sem plano o motivo é sempre 'plano não vale', mesmo sem período (ninguém tem período em dezembro)", () => {
+    expect(q("2026-12-15 10:00")).toMatchObject({ reason: "PLAN_NOT_ALLOWED_IN_PERIOD" });
+    expect(q("2026-11-16 10:00")).toMatchObject({ reason: "NO_PLAN" }); // mês com plano, cliente sem período
   });
 
   it("período CANCELLED não dá crédito", () => {

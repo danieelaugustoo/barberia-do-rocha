@@ -23,15 +23,16 @@ export function dayStatus(
   overrides: CalendarOverride[],
   closedWeekdays: number[],
 ): DayStatus {
-  const next = addDays(date, 1);
-  const entries = [...new Set([yearOf(date), yearOf(next)])].flatMap((y) => holidaysForYear(y));
+  // Lembretes (Dia das Mães/Pais) aparecem nos 7 dias anteriores à data, para o barbeiro se preparar.
+  const horizon = addDays(date, 7);
+  const entries = [...new Set([yearOf(date), yearOf(horizon)])].flatMap((y) => holidaysForYear(y));
   const today = entries.filter((e) => e.date === date);
   const override = overrides.find((o) => o.date === date);
   const weekday = weekdayOf(date);
 
   const warnings = today.filter((e) => e.effect === "WARN").map((e) => e.name);
   const reminders = entries
-    .filter((e) => e.date === next && e.effect === "REMINDER")
+    .filter((e) => e.effect === "REMINDER" && e.date > date && e.date <= horizon)
     .map((e) => e.name);
 
   if (override?.kind === "CLOSE_DAY")

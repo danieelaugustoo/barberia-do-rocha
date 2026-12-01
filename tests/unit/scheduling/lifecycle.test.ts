@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canAdminCancel,
   closeDay,
   complete,
   correct,
@@ -12,11 +13,13 @@ import {
 import { DomainError } from "@/shared/errors";
 import { localToUtc } from "@/shared/time";
 
+const STARTS = localToUtc("2027-01-19", "10:00");
 const ENDS = localToUtc("2027-01-19", "10:50");
 const appt = (over: Partial<ApptState> = {}): ApptState => ({
   status: "CONFIRMED",
   paymentKind: "SINGLE",
   paymentStatus: "NOT_APPLICABLE",
+  startsAt: STARTS,
   endsAt: ENDS,
   ...over,
 });
@@ -29,44 +32,92 @@ const codeOf = (fn: () => unknown) => {
   }
   return "NAO_LANCOU";
 };
-const afterEnd = (ms: number) => new Date(ENDS.getTime() + ms);
 const DAY = 86_400_000;
+const afterEnd = (ms: number) => new Date(ENDS.getTime() + ms);
+const AFTER = afterEnd(60_000); // 10:51: o atendimento já começou e terminou
 
 describe("complete", () => {
   it("caso 25: avulso concluído e pago", () => {
-    expect(complete(appt(), true)).toEqual({ status: "COMPLETED", paymentStatus: "PAID" });
+    expect(complete(appt(), true, AFTER)).toEqual({ status: "COMPLETED", paymentStatus: "PAID" });
   });
   it("avulso concluído sem pagar fica pendente", () => {
-    expect(complete(appt(), false)).toEqual({ status: "COMPLETED", paymentStatus: "PENDING" });
+    expect(complete(appt(), false, AFTER)).toEqual({
+      status: "COMPLETED",
+      paymentStatus: "PENDING",
+    });
   });
   it("plano não tem pagamento por atendimento", () => {
-    expect(complete(plan(), true).paymentStatus).toBe("NOT_APPLICABLE");
-    expect(complete(plan(), false).paymentStatus).toBe("NOT_APPLICABLE");
+    expect(complete(plan(), true, AFTER).paymentStatus).toBe("NOT_APPLICABLE");
+    expect(complete(plan(), false, AFTER).paymentStatus).toBe("NOT_APPLICABLE");
   });
   it("só conclui o que está confirmado", () => {
-    expect(codeOf(() => complete(appt({ status: "CANCELLED" }), true))).toBe("INVALID_TRANSITION");
-    expect(codeOf(() => complete(appt({ status: "COMPLETED" }), true))).toBe("INVALID_TRANSITION");
+    expect(codeOf(() => complete(appt({ status: "CANCELLED" }), true, AFTER))).toBe(
+      "INVALID_TRANSITION",
+    );
+    expect(codeOf(() => complete(appt({ status: "COMPLETED" }), true, AFTER))).toBe(
+      "INVALID_TRANSITION",
+    );
+  });
+  it("I3: não conclui atendimento que ainda não começou (toque errado no painel)", () => {
+    const nextWeek = appt({
+      startsAt: new Date(STARTS.getTime() + 7 * DAY),
+      endsAt: new Date(ENDS.getTime() + 7 * DAY),
+    });
+    expect(codeOf(() => complete(nextWeek, true, AFTER))).toBe("INVALID_TRANSITION");
+    expect(codeOf(() => complete(appt(), true, new Date(STARTS.getTime() - 1)))).toBe(
+      "INVALID_TRANSITION",
+    );
+  });
+  it("no instante exato do início já pode concluir", () => {
+    expect(complete(appt(), true, STARTS).status).toBe("COMPLETED");
   });
 });
 
 describe("markNoShow", () => {
   it("caso 24: falta de avulso, sem cobrança", () => {
-    expect(markNoShow(appt())).toEqual({ status: "NO_SHOW", paymentStatus: "NOT_APPLICABLE" });
+    expect(markNoShow(appt(), AFTER)).toEqual({
+      status: "NO_SHOW",
+      paymentStatus: "NOT_APPLICABLE",
+    });
   });
   it("só marca falta no que está confirmado", () => {
-    expect(codeOf(() => markNoShow(appt({ status: "COMPLETED" })))).toBe("INVALID_TRANSITION");
+    expect(codeOf(() => markNoShow(appt({ status: "COMPLETED" }), AFTER))).toBe(
+      "INVALID_TRANSITION",
+    );
+  });
+  it("I3: não marca falta antes do início (consumiria o crédito e ocuparia o horário)", () => {
+    expect(codeOf(() => markNoShow(plan(), new Date(STARTS.getTime() - 60_000)))).toBe(
+      "INVALID_TRANSITION",
+    );
+    expect(markNoShow(plan(), STARTS).status).toBe("NO_SHOW");
+  });
+});
+
+describe("canAdminCancel (01, 1.7: antes do início)", () => {
+  it("cancela confirmado antes do início, a qualquer hora", () => {
+    expect(canAdminCancel(appt(), new Date(STARTS.getTime() - 60_000))).toEqual({ ok: true });
+    expect(canAdminCancel(appt(), new Date(STARTS.getTime() - 30 * 60_000))).toEqual({ ok: true });
+  });
+  it("depois do início não cancela: concluir ou marcar falta", () => {
+    expect(canAdminCancel(appt(), STARTS)).toEqual({ ok: false, code: "INVALID_TRANSITION" });
+    expect(canAdminCancel(appt(), AFTER)).toEqual({ ok: false, code: "INVALID_TRANSITION" });
+  });
+  it("só cancela o que está confirmado", () => {
+    for (const status of ["CANCELLED", "COMPLETED", "NO_SHOW"] as const) {
+      expect(canAdminCancel(appt({ status }), new Date(STARTS.getTime() - 60_000))).toEqual({
+        ok: false,
+        code: "INVALID_TRANSITION",
+      });
+    }
   });
 });
 
 describe("closeDay (job das 23h59)", () => {
   it("caso 26: avulso terminado vira concluído e pago", () => {
-    expect(closeDay(appt(), afterEnd(60_000))).toEqual({
-      status: "COMPLETED",
-      paymentStatus: "PAID",
-    });
+    expect(closeDay(appt(), AFTER)).toEqual({ status: "COMPLETED", paymentStatus: "PAID" });
   });
   it("plano terminado vira concluído sem pagamento", () => {
-    expect(closeDay(plan(), afterEnd(60_000))).toEqual({
+    expect(closeDay(plan(), AFTER)).toEqual({
       status: "COMPLETED",
       paymentStatus: "NOT_APPLICABLE",
     });

@@ -2,13 +2,15 @@ import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
-export { fixedClock, systemClock, type Clock } from "./clock";
+// systemClock fica de fora de propósito: só a borda (application/infra) lê o relógio, via "./clock".
+export { fixedClock, type Clock } from "./clock";
 
 /** Fuso único do sistema: toda regra de calendário usa a data local de São Paulo. */
 export const APP_TZ = "America/Sao_Paulo";
 
 const YMD = /^(\d{4})-(\d{2})-(\d{2})$/;
-const HM = /^(\d{2}):(\d{2})$/;
+// Aceita HH:mm e HH:mm:ss: a coluna `time` do Postgres devolve "08:00:00".
+const HM = /^(\d{2}):(\d{2})(?::\d{2})?$/;
 
 function parseYmd(date: string): [number, number, number] {
   const m = YMD.exec(date);
@@ -17,6 +19,13 @@ function parseYmd(date: string): [number, number, number] {
 }
 
 const inAppTz = (instant: Date) => new TZDate(instant, APP_TZ);
+
+/** Minutos desde 00:00 de uma hora local "HH:mm" ou "HH:mm:ss". */
+export function timeToMinutes(time: string): number {
+  const t = HM.exec(time);
+  if (!t) throw new Error(`Hora local inválida (esperado HH:mm): ${time}`);
+  return Number(t[1]) * 60 + Number(t[2]);
+}
 
 export function toLocalDate(instant: Date): string {
   return format(inAppTz(instant), "yyyy-MM-dd");
@@ -28,9 +37,8 @@ export function toLocalTime(instant: Date): string {
 
 export function localToUtc(date: string, time: string): Date {
   const [y, mo, d] = parseYmd(date);
-  const t = HM.exec(time);
-  if (!t) throw new Error(`Hora local inválida (esperado HH:mm): ${time}`);
-  const local = new TZDate(y, mo - 1, d, Number(t[1]), Number(t[2]), 0, APP_TZ);
+  const minutes = timeToMinutes(time);
+  const local = new TZDate(y, mo - 1, d, Math.floor(minutes / 60), minutes % 60, 0, APP_TZ);
   return new Date(local.getTime());
 }
 

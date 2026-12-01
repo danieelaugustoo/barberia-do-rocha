@@ -1,4 +1,4 @@
-import { addDays, localToUtc, toLocalDate, toLocalTime } from "@/shared/time";
+import { addDays, localToUtc, timeToMinutes, toLocalDate, toLocalTime } from "@/shared/time";
 import type { AppointmentStatus } from "./types";
 
 export type CancelSettings = {
@@ -13,7 +13,7 @@ export type CancelSettings = {
  */
 export function cancelDeadline(startsAt: Date, s: CancelSettings): Date {
   const raw = new Date(startsAt.getTime() - s.cancelHoursBefore * 3_600_000);
-  if (toLocalTime(raw) < s.cancelEarliestTime) {
+  if (timeToMinutes(toLocalTime(raw)) < timeToMinutes(s.cancelEarliestTime)) {
     return localToUtc(addDays(toLocalDate(startsAt), -1), s.cancelPreviousDayTime);
   }
   return raw;
