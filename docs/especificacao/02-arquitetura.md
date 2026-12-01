@@ -21,6 +21,7 @@
 | Logs | **pino** (JSON) | Estruturado, rápido, com redaction |
 | Erros | **Sentry** | Alertas e stack traces sem dados pessoais |
 | Testes | **Vitest**, **Playwright**, **@axe-core/playwright** | Ver `09-qualidade-e-testes.md` |
+| Scripts em TypeScript | **tsx** (devDependency) | Roda seeds e scripts com o alias `@/`. Aprovado pelo dono em dez/2026 |
 | Hospedagem | **Netlify** (adaptador oficial do Next.js) + Scheduled Functions | Plano Free permite uso comercial |
 
 Use sempre as versões estáveis mais recentes e **confira a documentação atual** de cada uma antes de configurar. Dependência fora desta tabela exige justificativa e minha aprovação.

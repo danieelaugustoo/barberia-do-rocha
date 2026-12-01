@@ -40,7 +40,7 @@ Resultado da execução do plano `2026-12-01-fase-0-1-fundacao-e-dominio.md` (13
 - Colunas `banned*` do plugin admin ficam sem uso (nosso bloqueio é `status = BLOCKED`); na fase 2 precisam ficar sincronizadas ou desligadas.
 
 ## Decisões que dependem do dono
-1. **`tsx`** (devDependency, roda os seeds) **não está na tabela de dependências da especificação** e o `CLAUDE.md` exige aprovação. Aprovar, ou trocar por `node --experimental-strip-types`.
+1. ~~`tsx` (devDependency, roda os seeds)~~ **Aprovado pelo dono** e incluído na tabela 2.1 da especificação.
 2. `app_readonly` ainda lê `user`, `idempotency_keys` e `email_outbox` (dados pessoais úteis ao suporte). Restringir mais?
 3. Cada push na `main` publica em produção quando a Netlify estiver ligada. Reavaliar perto do lançamento (ver `CLAUDE.md`, Git).
 
