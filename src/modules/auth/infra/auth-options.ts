@@ -1,7 +1,7 @@
 import { passkey } from "@better-auth/passkey";
 import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin, emailOTP, twoFactor } from "better-auth/plugins";
+import { admin, emailOTP, haveIBeenPwned, twoFactor } from "better-auth/plugins";
 
 type AdapterDb = Parameters<typeof drizzleAdapter>[0];
 
@@ -17,7 +17,19 @@ export function authOptions(db: AdapterDb) {
     appName: APP_NAME,
     database: drizzleAdapter(db, { provider: "pg" }),
     advanced: { database: { generateId: "uuid" } },
-    emailAndPassword: { enabled: true, minPasswordLength: 12 },
+    // Senha existe só para admin/barbeiro, criados pela linha de comando (05, 5.3). Cadastro público
+    // por senha ficaria aberto a "conta pré-criada": o atacante registra o e-mail da vítima com a senha dele.
+    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12 },
+    // O plugin admin traz endpoints que a matriz de permissões proíbe (outro admin só por CLI; sem
+    // impersonação). Ficam fora do ar; os demais (listar, banir, revogar sessão) decidimos na fase 2.
+    disabledPaths: [
+      "/admin/create-user",
+      "/admin/set-role",
+      "/admin/impersonate-user",
+      "/admin/stop-impersonating",
+      "/admin/set-user-password",
+      "/admin/remove-user",
+    ],
     user: {
       additionalFields: {
         status: { type: "string", required: true, defaultValue: "ACTIVE", input: false },
@@ -41,6 +53,7 @@ export function authOptions(db: AdapterDb) {
         },
       }),
       twoFactor({ issuer: APP_NAME }),
+      haveIBeenPwned(),
       passkey({ rpName: APP_NAME }),
       admin({ defaultRole: "CLIENT", adminRoles: ["ADMIN"] }),
     ],
