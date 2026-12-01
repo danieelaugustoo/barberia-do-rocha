@@ -1,0 +1,30 @@
+# dependencies
+/node_modules
+.pnp
+.pnp.*
+.yarn/*
+
+# testing
+/coverage
+/playwright-report/
+/test-results/
+.pgdata/
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+
+# misc
+.DS_Store
+*.pem
+*.log
+*.tsbuildinfo
+
+# env (só o .env.example vai para o git)
+.env*
+!.env.example
+
+# scratch do executor de planos
+/.superpowers/
