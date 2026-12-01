@@ -189,7 +189,7 @@ Os `GRANT`s ficam numa migration SQL. O teste de integração 5.13 verifica que 
 
 ## 3.8 Migrations
 
-- `drizzle-kit generate` gera o SQL e **eu reviso** cada migration no PR. Constraints, extensions e grants em SQL manual.
+- `drizzle-kit generate` gera o SQL e **eu reviso** cada migration (o SQL vai no resumo da entrega, antes do push). Constraints, extensions e grants em SQL manual.
 - **Nunca editar** migration já aplicada; correções são migrations novas.
 - **Expand/contract** (compatível com a versão anterior do app), porque deploy e migration não são atômicos:
   1. adicionar coluna nullable ou tabela nova;
@@ -197,7 +197,7 @@ Os `GRANT`s ficam numa migration SQL. O teste de integração 5.13 verifica que 
   3. backfill;
   4. deploy que lê só o novo;
   5. remover o antigo numa migration posterior.
-- O CI aplica todas as migrations num banco vazio a cada PR.
+- O CI aplica todas as migrations num banco vazio a cada push.
 - Em produção, as migrations rodam no build da Netlify com `app_migrator` (ver `10-operacao.md` 10.4).
 
 ## 3.9 Seeds

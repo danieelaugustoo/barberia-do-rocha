@@ -53,7 +53,7 @@ O sistema guarda dados pessoais de clientes. Antes de mexer em login, sessão, a
 - **Nunca enfraqueça um controle** (CSP, rate limit, flags de cookie, 2FA, checagem de dono) para facilitar dev ou teste. Use configuração de teste isolada.
 - **Toda mudança em auth, autorização ou dados pessoais:**
   - vem com os testes de segurança da seção 5.13 de `docs/especificacao/05-autenticacao-e-seguranca.md`;
-  - passa pela skill `/security-review` antes do PR.
+  - passa pela skill `/security-review` antes do push.
 - **Vulnerabilidade encontrada fora do escopo:** avise **no topo** da resposta, não na lista do final, com gravidade e onde está. Não corrija sem eu pedir.
 
 ## Como trabalhar comigo
@@ -82,7 +82,7 @@ O sistema guarda dados pessoais de clientes. Antes de mexer em login, sessão, a
 
 ## Planos, execuções e comandos
 - Em plano ou tarefa não trivial, explique em português simples: o problema e cada passo, por quê (e alternativas descartadas), o que muda e o que não muda, arquivos/comandos/testes com resultado, como verificar e reverter, e o que ficou pendente. Termo técnico novo ganha explicação curta. Tarefa pequena: resumo curto.
-- **Fim de toda entrega de código:** resumo em tópicos "problema do código original → como ficou". Local: mais o bloco de commit. Nuvem: mais o link do PR. Sem bloco de "o que você aprendeu".
+- **Fim de toda entrega de código:** resumo em tópicos "problema do código original → como ficou". Local: mais o bloco de commit. Nuvem: mais o link do commit no GitHub. Sem bloco de "o que você aprendeu".
 - Cada comando que **eu** for rodar vai em **bloco próprio**, com **cada token explicado toda vez** (nunca "igual ao anterior"). Antes: o objetivo. Depois do meu resultado: interprete em linguagem simples. Um conceito por vez; não empilhe `grep | cut | sed`. Nunca imprima segredos.
 
 ## Testes, banco e servidores
@@ -99,9 +99,9 @@ O sistema guarda dados pessoais de clientes. Antes de mexer em login, sessão, a
 - **Sub-agentes rodam no Sonnet** (passe `model: sonnet`). **Exceção:** o revisor de código e as skills que pedem "o modelo mais capaz" rodam no Opus (`model: opus`). De resto, nunca Opus em sub-agente.
 
 ## Git
-- **Em qualquer ambiente:** nunca `push --force`, nunca reescreva histórico, nunca mexa direto na `main`. Mensagem de commit de **uma linha**, no meu estilo (`feat: cartão do aprovado mostra o selo`). **Sem `Co-Authored-By`, sem "Generated with Claude Code", sem link de sessão** em commit, PR ou código.
+- **Em qualquer ambiente:** nunca `push --force`, nunca reescreva histórico. **Trabalho direto na `main`**, sem branches nem PRs. Mensagem de commit de **uma linha**, no meu estilo (`feat: cartão do aprovado mostra o selo`). **Sem `Co-Authored-By`, sem "Generated with Claude Code", sem link de sessão** em commit, PR ou código.
 - **Local:** você **nunca** roda `git add`, `commit`, `push` nem `restore --staged`. Só `status`, `diff`, `log`. No fim, **um bloco por commit** em Bash: `git add <arquivos> && git commit -m "mensagem"`. Reconfira `git status` antes do bloco.
-- **Nuvem:** o container é apagado depois de um tempo parado, então você **faz o commit e o push** num branch próprio (`feat/...`, `fix/...`), adicionando só os arquivos da tarefa (nunca `git add .`). Ao fim de cada entrega, abra ou atualize um **PR para a `main`** com o resumo da entrega. **Quem faz o merge sou eu**, depois de revisar o PR e testar o preview da Netlify.
+- **Nuvem:** o container é apagado depois de um tempo parado, então você **faz o commit e o push direto na `main`**, adicionando só os arquivos da tarefa (nunca `git add .`). Antes do push: lint, typecheck e testes verdes, porque cada push na `main` publica em produção. Ao fim de cada entrega, mande o link do commit com o resumo.
 
 ## Ao compactar o contexto
 - **Preserve:** decisões de arquitetura, alternativas descartadas e porquê; arquivos, funções e tabelas alterados e o que mudou; erros e a parte relevante da saída dos testes.

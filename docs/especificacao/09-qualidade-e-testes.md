@@ -69,9 +69,9 @@ Cobertura geral mínima de 80% (relatório no CI). A cobertura é consequência,
 
 ## 9.5 CI (GitHub Actions)
 
-Workflow `ci.yml` em todo PR e push na `main`:
+Workflow `ci.yml` em todo push na `main`:
 
-| Job | Passos | Falha o PR se |
+| Job | Passos | Falha o CI se |
 |---|---|---|
 | `quality` | `pnpm install --frozen-lockfile` → lint → typecheck → testes de fronteira | Qualquer erro |
 | `unit` | Vitest em `domain/` com cobertura | Teste falhando ou cobertura do domínio < 100% |
@@ -79,11 +79,11 @@ Workflow `ci.yml` em todo PR e push na `main`:
 | `e2e` | Build → `next start` em porta própria → Playwright (Chromium, celular e desktop) + axe | Qualquer falha |
 | `security` | `pnpm audit --audit-level high`, verificação de lockfile, gitleaks | Vulnerabilidade alta ou crítica, ou segredo |
 | `codeql` (workflow próprio) | Análise estática JavaScript/TypeScript | Alerta alto |
-| `zap` (após o deploy preview) | OWASP ZAP baseline contra a URL do preview | Alerta alto |
-| `lighthouse` (após o deploy preview) | Lighthouse CI em `/` e `/entrar` | Fora do orçamento de 6.8 |
+| `zap` (após o deploy) | OWASP ZAP baseline contra a URL publicada | Alerta alto |
+| `lighthouse` (após o deploy) | Lighthouse CI em `/` e `/entrar` | Fora do orçamento de 6.8 |
 
 - Actions fixadas por SHA, `permissions: contents: read` por padrão, sem segredos de produção no CI.
-- Branch protection na `main`: PR obrigatório, todos os checks verdes, histórico linear, sem force-push.
+- Trabalho direto na `main` (decisão do dono do projeto). Proteção da `main`: sem force-push e sem apagar o branch. Como não há PR para barrar, **lint, typecheck, unitários e integração rodam localmente antes de todo push**; CI vermelho na `main` é prioridade máxima.
 - Dependabot semanal (npm e GitHub Actions), agrupando atualizações de patch.
 
 ## 9.6 Definição de pronto (vale para toda tarefa)
@@ -96,4 +96,4 @@ Workflow `ci.yml` em todo PR e push na `main`:
 - [ ] Mudança de tela: estados completos (7.6), axe sem violações, testado em 360px.
 - [ ] Migration nova: revisada, compatível com a versão anterior (expand/contract), testada do zero.
 - [ ] Especificação e ADRs atualizados se alguma decisão mudou.
-- [ ] Resumo "problema → como ficou" e PR aberto (nuvem) ou bloco de commit (local).
+- [ ] Resumo "problema → como ficou" e push na `main` com o link do commit (nuvem) ou bloco de commit (local).

@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Local | Meu computador | Postgres no `docker compose` | `FakeEmailSender` | Eu |
 | Nuvem (Claude Code web) | Container temporário | Postgres instalado no container | `FakeEmailSender` | Sessões do Claude |
-| Preview | Netlify, um por PR | Branch `preview` do Neon (dados falsos) | Resend só para `EMAIL_ALLOWLIST` | Eu, para revisar o PR |
+| Preview | Netlify, branch deploy opcional (para testar algo arriscado antes da `main`) | Branch `preview` do Neon (dados falsos) | Resend só para `EMAIL_ALLOWLIST` | Eu, para testar antes de publicar |
 | Produção | Netlify, branch `main` | Branch principal do Neon | Resend | Clientes |
 
 Dados de produção **nunca** saem da produção.
@@ -33,7 +33,7 @@ Validadas em `src/shared/env.ts`; o `.env.example` traz só os nomes. Segredos f
 
 ## 10.3 Deploy
 
-- Netlify ligada ao GitHub: cada PR gera um **deploy preview**; o merge na `main` publica a produção.
+- Netlify ligada ao GitHub: **cada push na `main` publica a produção**. Mudança arriscada pode ser testada antes num branch deploy, se eu pedir.
 - `netlify.toml`:
   - build com `pnpm build`;
   - headers de segurança (5.10) como segunda camada, além dos definidos no Next;
@@ -45,7 +45,7 @@ Validadas em `src/shared/env.ts`; o `.env.example` traz só os nomes. Segredos f
 ## 10.4 Migrations em produção
 
 - O comando de build roda `pnpm db:migrate` (com `DATABASE_MIGRATION_URL`) antes do `next build`. Em produção, ele aponta para o banco de produção; no preview, para o branch de preview.
-- Migration destrutiva (DROP, mudança de tipo) **só** na fase "contract", em PR próprio, depois de confirmar que nenhuma versão no ar usa o campo, e com backup manual imediatamente antes.
+- Migration destrutiva (DROP, mudança de tipo) **só** na fase "contract", em commit próprio, depois de confirmar que nenhuma versão no ar usa o campo, e com backup manual imediatamente antes.
 - Antes de cada migration em produção: o Neon permite criar um branch do banco no estado atual, como ponto de restauração.
 
 ## 10.5 Monitoramento
