@@ -7,4 +7,14 @@ export type {
 } from "./domain/availability";
 export { cancelDeadline, canClientCancel, type CancelSettings } from "./domain/cancellation";
 export { checkClientLimits, weekRange } from "./domain/limits";
+export {
+  closeDay,
+  complete,
+  correct,
+  creditDelta,
+  markNoShow,
+  markPaid,
+  type ApptState,
+  type PaymentStatus,
+} from "./domain/lifecycle";
 export type { AppointmentStatus, PaymentKind } from "./domain/types";
