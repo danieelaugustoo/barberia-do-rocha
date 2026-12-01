@@ -4,7 +4,7 @@ Este arquivo vale para sessões no meu computador e na web (claude.ai/code).
 **Como saber onde você está:** se a variável de ambiente `CLAUDE_CODE_REMOTE` for `true`, é uma **sessão na nuvem**; senão, é o **meu computador**. As regras marcadas com "Nuvem" ou "Local" só valem no ambiente indicado.
 
 ## Projeto
-- **Especificação completa:** `docs/especificacao.md` (regras de negócio, arquitetura, segurança, UX, testes). Em caso de dúvida, ela manda.
+- **Especificação completa:** `docs/especificacao.md` é o índice; há um arquivo por área em `docs/especificacao/`. Leia o índice e só os arquivos da área em que for mexer. Em caso de dúvida, a especificação manda.
 - Sistema de agendamento para barbearia: Next.js (App Router) + TypeScript strict, PostgreSQL, Better Auth, Resend, hospedado na Netlify.
 - Fuso `America/Sao_Paulo` na exibição; datas gravadas em UTC.
 - Dinheiro sempre em **centavos (inteiro)**. O preço é calculado **no servidor** pela data do atendimento e gravado no agendamento.
@@ -12,7 +12,7 @@ Este arquivo vale para sessões no meu computador e na web (claude.ai/code).
 - Identidade visual (logo, paleta, CSS) vem de mim. Use só os design tokens existentes; não invente cores nem estética nova.
 
 ## Segurança (prioridade máxima)
-O sistema guarda dados pessoais de clientes. Antes de mexer em login, sessão, autorização, dados pessoais, e-mail ou infraestrutura, leia as seções 4 e 5 de `docs/especificacao.md`. Estas regras não se negociam sem eu aprovar:
+O sistema guarda dados pessoais de clientes. Antes de mexer em login, sessão, autorização, dados pessoais, e-mail ou infraestrutura, leia `docs/especificacao/05-autenticacao-e-seguranca.md`. Estas regras não se negociam sem eu aprovar:
 
 - **Simples x seguro:** em conflito, pergunte. Na dúvida, fique com o seguro.
 - **Nada de cripto caseira:** hash, geração de código, sessão e 2FA vêm do Better Auth. Confira a documentação atual antes de configurar; não confie na memória.
@@ -52,7 +52,7 @@ O sistema guarda dados pessoais de clientes. Antes de mexer em login, sessão, a
   - nunca desative `pnpm audit`, secret scanning ou CodeQL para o CI passar.
 - **Nunca enfraqueça um controle** (CSP, rate limit, flags de cookie, 2FA, checagem de dono) para facilitar dev ou teste. Use configuração de teste isolada.
 - **Toda mudança em auth, autorização ou dados pessoais:**
-  - vem com os testes de segurança da seção 5.8 da especificação;
+  - vem com os testes de segurança da seção 5.13 de `docs/especificacao/05-autenticacao-e-seguranca.md`;
   - passa pela skill `/security-review` antes do PR.
 - **Vulnerabilidade encontrada fora do escopo:** avise **no topo** da resposta, não na lista do final, com gravidade e onde está. Não corrija sem eu pedir.
 
