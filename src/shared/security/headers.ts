@@ -1,3 +1,14 @@
+/** Headers sem nonce: valem para TODA rota, inclusive /api e 404 (usados em next.config.ts e no proxy). */
+export function staticSecurityHeaders(): Record<string, string> {
+  return {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+  };
+}
+
 /** Headers de segurança de toda resposta de página (05, 5.10). O nonce é novo a cada requisição. */
 export function buildSecurityHeaders(
   nonce: string,
@@ -17,12 +28,5 @@ export function buildSecurityHeaders(
     "frame-ancestors 'none'",
   ].join("; ");
 
-  return {
-    "Content-Security-Policy": csp,
-    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-    "Cross-Origin-Opener-Policy": "same-origin",
-  };
+  return { "Content-Security-Policy": csp, ...staticSecurityHeaders() };
 }

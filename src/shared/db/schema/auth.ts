@@ -21,10 +21,10 @@ export const user = pgTable(
     id: uuid("id")
       .default(sql`pg_catalog.gen_random_uuid()`)
       .primaryKey(),
-    name: text("name").notNull(),
-    email: text("email").notNull().unique(),
+    name: varchar("name", { length: 120 }).notNull(),
+    email: varchar("email", { length: 254 }).notNull().unique(),
     emailVerified: boolean("email_verified").default(false).notNull(),
-    image: text("image"),
+    image: varchar("image", { length: 2048 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()

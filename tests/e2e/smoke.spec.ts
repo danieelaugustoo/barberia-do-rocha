@@ -30,3 +30,13 @@ test("sem violação de CSP no navegador", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   expect(violations).toEqual([]);
 });
+
+test("I6: rotas /api (e 404) também recebem os headers de segurança", async ({ request }) => {
+  const res = await request.get("/api/nao-existe");
+  expect(res.status()).toBe(404);
+  expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(res.headers()["strict-transport-security"]).toContain("max-age=31536000");
+  expect(res.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(res.headers()["cross-origin-opener-policy"]).toBe("same-origin");
+  expect(res.headers()["x-powered-by"]).toBeUndefined();
+});

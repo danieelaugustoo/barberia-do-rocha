@@ -19,3 +19,14 @@ BEGIN
   END IF;
 END
 $$;
+
+-- app_migrator roda as migrations: precisa ser dono do schema `public` (DDL) e poder criar schemas e
+-- extensões confiáveis (o controle de migrations do Drizzle vive em outro schema; btree_gist é
+-- confiável). Sem isso o primeiro deploy real falha. Rodar este arquivo sempre DEPOIS de o schema
+-- `public` existir.
+ALTER SCHEMA public OWNER TO app_migrator;
+DO $$
+BEGIN
+  EXECUTE format('GRANT CREATE ON DATABASE %I TO app_migrator', current_database());
+END
+$$;

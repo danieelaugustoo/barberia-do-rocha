@@ -201,9 +201,9 @@ Busca de clientes no admin por nome: `pg_trgm` com índice GIN em `name`, só se
 
 | Papel no banco | Pode | Não pode |
 |---|---|---|
-| `app_migrator` | DDL no schema `public` | Usado só no deploy; nunca pela aplicação em execução |
+| `app_migrator` | DDL; **dono do schema `public`**; pode criar schemas e extensões confiáveis (`db/roles.sql`) | Usado só no deploy; nunca pela aplicação em execução. As migrations rodam como ele (os testes de integração também) |
 | `app_runtime` | `SELECT, INSERT, UPDATE, DELETE` nas tabelas de domínio; `SELECT, INSERT` em `audit_log` | DDL, `TRUNCATE`, `UPDATE`/`DELETE` em `audit_log` |
-| `app_readonly` | `SELECT` | Qualquer escrita. Para análise e suporte |
+| `app_readonly` | `SELECT`, **exceto** `session`, `account`, `verification`, `two_factor` e `passkey` (tokens, hash de senha, segredos 2FA, códigos) | Qualquer escrita. Para análise e suporte |
 
 Os `GRANT`s ficam numa migration SQL. O teste de integração 5.13 verifica que `app_runtime` não consegue apagar o `audit_log`.
 

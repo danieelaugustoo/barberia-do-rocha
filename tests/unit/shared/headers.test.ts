@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { buildSecurityHeaders } from "@/shared/security/headers";
+import { buildSecurityHeaders, staticSecurityHeaders } from "@/shared/security/headers";
 
 const h = buildSecurityHeaders("abc123", { isDev: false });
+
+describe("staticSecurityHeaders (valem para toda rota, inclusive /api)", () => {
+  it("não inclui CSP (o nonce é por requisição) e é parte de buildSecurityHeaders", () => {
+    const base = staticSecurityHeaders();
+    expect(base["Content-Security-Policy"]).toBeUndefined();
+    expect(Object.keys(base).sort()).toEqual([
+      "Cross-Origin-Opener-Policy",
+      "Permissions-Policy",
+      "Referrer-Policy",
+      "Strict-Transport-Security",
+      "X-Content-Type-Options",
+    ]);
+    expect(buildSecurityHeaders("n", { isDev: false })).toMatchObject(base);
+  });
+});
 
 describe("buildSecurityHeaders", () => {
   it("CSP com nonce e sem unsafe-inline em scripts", () => {

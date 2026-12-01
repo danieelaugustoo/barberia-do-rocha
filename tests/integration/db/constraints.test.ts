@@ -293,6 +293,16 @@ describe("configurações e usuários", () => {
     expect(await pgCode(user({ email: "y@example.com", role: "ADMIN" }))).toBeUndefined();
   });
 
+  it("I11: nome, e-mail e imagem do usuário têm limite de tamanho", async () => {
+    const user = (over: Record<string, unknown>) =>
+      db.insert(s.user).values({ name: "X", email: "x@example.com", emailVerified: true, ...over });
+    const TOO_LONG = "22001";
+    expect(await pgCode(user({ name: "n".repeat(121) }))).toBe(TOO_LONG);
+    expect(await pgCode(user({ email: `${"a".repeat(250)}@x.com` }))).toBe(TOO_LONG);
+    expect(await pgCode(user({ image: "h".repeat(2049) }))).toBe(TOO_LONG);
+    expect(await pgCode(user({ name: "n".repeat(120), image: "h".repeat(2048) }))).toBeUndefined();
+  });
+
   it("id das tabelas de domínio é uuid v7 gerado pelo app", async () => {
     const [barber] = await db.insert(s.barbers).values({ displayName: "Teste" }).returning();
     expect(barber?.id).toMatch(
