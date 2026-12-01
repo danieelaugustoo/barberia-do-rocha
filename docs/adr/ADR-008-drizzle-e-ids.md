@@ -7,7 +7,7 @@
 É preciso SQL explícito e tipado, com constraints que o ORM não expressa (exclusion, grants), e ids não sequenciais.
 
 ## Decisão
-Drizzle ORM + drizzle-kit, migrations em SQL revisáveis. Ids UUID v7. Para as tabelas do Better Auth, usar geração de UUID se a versão instalada suportar; se não, user.id fica text e as FKs para user também (decisão D2; resultado registrado na Task 12 do plano).
+Drizzle ORM + drizzle-kit, migrations em SQL revisáveis. Ids UUID v7. Para as tabelas do Better Auth (1.7.29), `advanced.database.generateId: "uuid"` é suportado: ids são uuid (v4, gerados pela biblioteca ou pelo banco) e as FKs para `user` são uuid (decisão D2). O schema dessas tabelas é gerado pela CLI (`db/better-auth.config.ts`) e ajustado à mão (timestamps com fuso, enums, `phone_e164`, CHECKs); ao regerar, reaplicar os ajustes.
 
 ## Alternativas descartadas
 - Prisma: menos controle do SQL das constraints.
