@@ -101,6 +101,7 @@ O sistema guarda dados pessoais de clientes. Antes de mexer em login, sessão, a
 ## Git
 - **Em qualquer ambiente:** nunca `push --force`, nunca reescreva histórico. **Trabalho direto na `main`**, sem branches nem PRs. Mensagem de commit de **uma linha**, no meu estilo (`feat: cartão do aprovado mostra o selo`). **Sem `Co-Authored-By`, sem "Generated with Claude Code", sem link de sessão** em commit, PR ou código.
 - **Local:** você **nunca** roda `git add`, `commit`, `push` nem `restore --staged`. Só `status`, `diff`, `log`. No fim, **um bloco por commit** em Bash: `git add <arquivos> && git commit -m "mensagem"`. Reconfira `git status` antes do bloco.
+- **Todo commit sai na minha conta, nunca como Claude.** Antes do primeiro commit de cada sessão, confira `git config user.name` e `user.email` e, se não forem os abaixo, ajuste (só no repositório): `git config --local user.name danieelaugustoo` e `git config --local user.email 159260649+danieelaugustoo@users.noreply.github.com` (o e-mail `noreply` do GitHub liga o commit ao meu perfil sem expor meu e-mail; o repositório é público). Vale para autor e committer.
 - **Nuvem:** o container é apagado depois de um tempo parado, então você **faz o commit e o push direto na `main`**, adicionando só os arquivos da tarefa (nunca `git add .`). Antes do push: lint, typecheck e testes verdes, porque cada push na `main` publica em produção. Ao fim de cada entrega, mande o link do commit com o resumo.
 
 ## Ao compactar o contexto
