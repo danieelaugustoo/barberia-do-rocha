@@ -6,7 +6,7 @@ Como cada tela se comporta e o que mostra está em `07-ui-ux.md`. Este arquivo t
 
 | Rota | Grupo | Render | Acesso | Tela (ver 07) |
 |---|---|---|---|---|
-| `/` | (public) | Estático + revalidação de 1h (preços e horários vêm do banco) | Todos | Landing |
+| `/` | (public) | Dinâmico (CSP com nonce, ADR-001); dados de preço e horário com cache de 1h | Todos | Landing |
 | `/entrar` | (public) | Cliente | Visitante | Login: e-mail → código |
 | `/privacidade`, `/termos` | (public) | Estático | Todos | Páginas legais |
 | `/cadastro` | (cliente) | Dinâmico | Logado, perfil incompleto | Completar cadastro |
@@ -28,7 +28,7 @@ Como cada tela se comporta e o que mostra está em `07-ui-ux.md`. Este arquivo t
 | `/admin/seguranca` | admin | Dinâmico | Barbeiro/admin | Passkeys, 2FA, sessões |
 
 - Cada layout de grupo (`(cliente)/layout.tsx`, `admin/layout.tsx`) verifica a sessão **no servidor** e redireciona. Isso é **experiência do usuário**; a proteção real está na camada de dados (05, 5.7).
-- O middleware só faz redirecionamentos rápidos e aplica headers. Nunca decide sozinho se alguém tem acesso.
+- O middleware (no Next 16, `src/proxy.ts`) só faz redirecionamentos rápidos e aplica headers e nonce. Nunca decide sozinho se alguém tem acesso.
 - Toda página autenticada: `dynamic = "force-dynamic"` e `Cache-Control: no-store`. **Nunca** cachear HTML ou dados de usuário (nem no CDN, nem no service worker).
 - `robots.ts`: indexa só `/`, `/privacidade` e `/termos`. `/admin` e as áreas de cliente com `noindex`.
 - URLs em português; ids só em UUID.
