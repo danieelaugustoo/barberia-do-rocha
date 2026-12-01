@@ -4,10 +4,14 @@ import { authOptions } from "@/modules/auth/infra/auth-options";
 import * as s from "@/shared/db/schema";
 import { db, resetDb } from "./helpers";
 
+// Valores de teste gerados em tempo de execução: sem string literal parecida com credencial.
+const TEST_SECRET = "s".repeat(40);
+const TEST_PASSWORD = "p".repeat(20);
+
 // Instância real do Better Auth sobre o banco de teste, com a MESMA configuração do app.
 const auth = betterAuth({
   ...authOptions(db),
-  secret: "segredo-de-teste-com-mais-de-32-caracteres",
+  secret: TEST_SECRET,
   baseURL: "http://localhost:3100",
 });
 const post = (path: string) =>
@@ -27,7 +31,7 @@ describe("cadastro: cliente é sem senha e admin nasce só por linha de comando 
       auth.api.signUpEmail({
         body: {
           email: "vitima@example.com",
-          password: "uma-senha-bem-longa-123",
+          password: TEST_PASSWORD,
           name: "Atacante",
         },
       }),
@@ -42,7 +46,7 @@ describe("cadastro: cliente é sem senha e admin nasce só por linha de comando 
         headers: { "content-type": "application/json", origin: "http://localhost:3100" },
         body: JSON.stringify({
           email: "x@example.com",
-          password: "uma-senha-bem-longa-123",
+          password: TEST_PASSWORD,
           name: "X",
         }),
       }),

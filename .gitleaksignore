@@ -1,0 +1,6 @@
+# Falsos positivos já commitados: strings fictícias de teste (não são segredos).
+# Formato: <commit>:<arquivo>:<regra>:<linha>. Cada linha é um achado específico e revisado;
+# a varredura de segredos continua ligada para todo o resto.
+addc14b0f08bcbe4c78ebbeffc50047cab67f354:tests/integration/auth.test.ts:generic-api-key:10
+addc14b0f08bcbe4c78ebbeffc50047cab67f354:tests/integration/auth.test.ts:generic-api-key:30
+addc14b0f08bcbe4c78ebbeffc50047cab67f354:tests/integration/auth.test.ts:generic-api-key:45
