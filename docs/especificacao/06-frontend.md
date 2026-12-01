@@ -18,7 +18,10 @@ Como cada tela se comporta e o que mostra está em `07-ui-ux.md`. Este arquivo t
 | `/admin` | admin | Dinâmico | Barbeiro/admin | Hoje |
 | `/admin/agenda` | admin | Dinâmico + client | Barbeiro/admin | Semana |
 | `/admin/clientes`, `/admin/clientes/[id]` | admin | Dinâmico | Barbeiro/admin | Clientes e ficha |
-| `/admin/configuracoes` | admin | Dinâmico | Admin | Horários, folgas, regras |
+| `/admin/semana` | admin | Dinâmico + client | Barbeiro (a própria)/admin | Montar semana |
+| `/admin/calendario` | admin | Dinâmico | Barbeiro (leitura)/admin | Feriados e exceções |
+| `/admin/equipe` | admin | Dinâmico | Admin | Barbeiros |
+| `/admin/configuracoes` | admin | Dinâmico | Admin | Regras de agendamento, cancelamento, plano, faltas |
 | `/admin/precos` | admin | Dinâmico | Admin | Regras de preço |
 | `/admin/relatorios` | admin | Dinâmico | Admin | Mês |
 | `/admin/auditoria` | admin | Dinâmico | Admin | Log |
@@ -40,7 +43,7 @@ Como cada tela se comporta e o que mostra está em `07-ui-ux.md`. Este arquivo t
 
 ## 6.3 Dados no cliente
 
-- **TanStack Query** nas telas interativas, com chaves padronizadas: `["availability", date, barberId]`, `["me"]`, `["my-appointments", scope]`, `["admin-agenda", from, to]`.
+- **TanStack Query** nas telas interativas, com chaves padronizadas: `["availability", date, barberId]`, `["me"]`, `["my-appointments", scope]`, `["admin-agenda", from, to]`, `["admin-schedule", barberId, week]`.
 - Disponibilidade: `staleTime` de 30s e refetch ao voltar o foco da janela (o horário pode ter sido ocupado).
 - **Mutações:**
   - `fetch` por um cliente HTTP único (`src/shared/http/client.ts`) que adiciona `Idempotency-Key`, `Content-Type` e trata Problem Details;
@@ -92,6 +95,9 @@ Como cada tela se comporta e o que mostra está em `07-ui-ux.md`. Este arquivo t
 | `BookingSummaryBar` | Barra fixa no rodapé com o resumo e o botão principal |
 | `PriceExplainer` | Preço ou crédito, com o motivo (`reason`) |
 | `PlanCard` | Créditos do mês ("3 de 4 restantes") e status do pagamento |
+| `WeekScheduleEditor` | Períodos por dia, "Copiar semana anterior", prévia dos horários, dias fechados travados |
+| `AdminBanners` | Faixas de aviso do admin (feriados, semana não aberta, datas comemorativas, planos em atraso) |
+| `CancelDeadline` | Texto do prazo calculado ("Cancele até seg, 22:00") |
 | `AppointmentCard` | Data, hora, status, ações |
 | `OtpInput` | 6 dígitos, acessível, aceita colar |
 | `EmptyState`, `ErrorState`, `PageSkeleton` | Estados padronizados |

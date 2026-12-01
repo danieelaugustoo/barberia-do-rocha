@@ -30,8 +30,10 @@ Cobertura geral mínima de 80% (relatório no CI). A cobertura é consequência,
 ## 9.3 Casos obrigatórios
 
 ### Domínio (unitário)
-- Os 23 casos da tabela 1.8, um teste por linha (`it.each`).
-- Disponibilidade: as bordas de 1.4 (almoço, fim de intervalo, folga parcial, antecedência exata, fuso).
+- Os 39 casos da tabela 1.10, um teste por linha (`it.each`).
+- Disponibilidade: as bordas de 1.5 (almoço, fim de período, bloqueio parcial, antecedência exata, fuso).
+- Calendário: `holidaysForYear` de 2026 a 2035 contra uma tabela de referência (Páscoa, Carnaval, Sexta-feira Santa, Corpus Christi, Dia das Mães e dos Pais), mais todas as datas fixas de 1.9.
+- Prazo de cancelamento: a tabela de exemplos de 1.7, mais as bordas de 07:59, 08:00 e virada de mês.
 
 ### Integração
 - **Concorrência:**
@@ -49,11 +51,12 @@ Cobertura geral mínima de 80% (relatório no CI). A cobertura é consequência,
 
 ### E2E (Playwright)
 1. Primeiro acesso: landing → código → cadastro → agendar → sucesso → e-mail capturado.
-2. Cliente recorrente: agendar com crédito do plano → card mostra "2 de 4".
+2. Cliente recorrente: agendar com crédito do plano → card mostra "2 de 4"; o 3º horário na mesma semana é recusado com a mensagem do limite.
 3. Horário tomado no meio do fluxo (outro contexto do navegador reserva antes) → aviso e lista atualizada.
 4. Cancelar dentro e fora do prazo.
 5. Dezembro (relógio congelado no servidor de teste): preço R$ 35 e aviso do plano.
-6. Admin: login com passkey virtual → Hoje → concluir → não veio → encaixe de cliente novo.
+6. Admin: login com passkey virtual → montar a semana com "Copiar semana anterior" → o cliente vê os horários → Hoje → "Concluído" (pago) → "Concluído, não pagou" → "Recebido" na ficha → não veio → encaixe de cliente novo com aviso de limite.
+6b. Admin: ativar o plano de fevereiro converte para crédito o horário que o cliente já tinha marcado; tentar ativar dezembro é recusado.
 7. Admin: mudar preço exige step-up; a auditoria registra.
 8. Acessibilidade: `axe` sem violações em todas as telas acima, em tema claro e escuro.
 9. Teclado: agendar do começo ao fim só com teclado.

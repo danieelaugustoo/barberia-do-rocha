@@ -21,7 +21,8 @@ Não implemente criptografia, hash de senha, geração de código ou gestão de 
 - **Cloudflare Turnstile** (CAPTCHA invisível) antes de enviar o código, validado no servidor.
 
 ## 5.3 Admin (barreira máxima)
-- Contas admin são criadas **só por script de seed/CLI**. Nunca por cadastro público, e o papel nunca vem do navegador.
+- **Admins: o André Rocha e o desenvolvedor.** Contas admin são criadas **só pela linha de comando** (`pnpm admin:create`). Nunca por cadastro público, e o papel nunca vem do navegador.
+- **Barbeiro funcionário:** convidado pelo admin no painel (com step-up). No primeiro acesso, cadastra passkey e TOTP, com as mesmas exigências do admin (sessão, alertas, recuperação), porque também vê dados de clientes.
 - Método principal: **passkey** (WebAuthn: digital ou Face ID do celular, imune a phishing).
 - Método reserva: senha + **TOTP obrigatório** (app autenticador), mais códigos de recuperação de uso único guardados com hash.
 - Senha:
@@ -96,14 +97,17 @@ Antes de codar, registre o modelo de ameaças em `docs/seguranca/modelo-de-ameac
 | Ver horários livres | — | ✓ | ✓ | ✓ |
 | Agendar e cancelar **para si** | — | ✓ (regras de 01) | — | — |
 | Ver os próprios agendamentos, exportar e excluir os próprios dados | — | ✓ | — | — |
-| Ver a agenda de todos | — | — | ✓ | ✓ |
-| Encaixe, concluir, no-show, cancelar qualquer atendimento | — | — | ✓ | ✓ |
+| Montar a semana e bloqueios parciais | — | — | Só a própria | Todas |
+| Ver a agenda | — | — | Só a própria | Todas |
+| Encaixe, concluir (pago ou pendente), registrar recebimento, falta, cancelar, corrigir até 7 dias | — | — | Só na própria agenda | ✓ |
 | Buscar clientes e ver a ficha (nome, telefone, histórico) | — | — | ✓ | ✓ |
 | Criar, pagar e cancelar plano; converter para crédito | — | — | — | ✓ |
 | Bloquear e desbloquear cliente | — | — | — | ✓ (step-up) |
-| Configurações, horários, folgas, preços | — | — | — | ✓ (step-up nas escritas sensíveis) |
+| Exceções do calendário (fechar dia, trabalhar em feriado) | — | — | — | ✓ |
+| Configurações e preços | — | — | — | ✓ (step-up nas escritas sensíveis) |
 | Relatórios e auditoria | — | — | — | ✓ |
-| Criar outro admin ou barbeiro | — | — | — | Só por CLI (`pnpm admin:create`) |
+| Convidar e desativar barbeiro | — | — | — | ✓ (step-up) |
+| Criar outro admin | — | — | — | Só pela linha de comando (`pnpm admin:create`) |
 
 Cada linha desta matriz vira um teste de autorização (5.13).
 

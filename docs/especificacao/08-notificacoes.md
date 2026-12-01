@@ -7,17 +7,19 @@ Canal único no MVP: **e-mail via Resend**, com templates em **React Email**. Wh
 | `kind` | Para | Gatilho | Assunto | Conteúdo essencial |
 |---|---|---|---|---|
 | `login_code` | Cliente/admin | Pedir código | "Seu código de acesso" | Código em destaque, validade (10 min), "Se não foi você, ignore este e-mail". **Sem link mágico** |
-| `booking_confirmed` | Cliente | Criar atendimento | "Horário marcado: sex, 15/01 às 09:00" | Data, hora, endereço, preço ou crédito, política de cancelamento, botão "Ver meus horários", anexo `.ics` |
+| `booking_confirmed` | Cliente | Criar atendimento | "Horário marcado: sex, 15/01 às 09:00" | Data, hora, endereço, preço ou crédito, **prazo de cancelamento calculado**, botão "Ver meus horários", anexo `.ics` |
+| `booking_cancelled_barber` | Barbeiro do atendimento | Cancelamento **pelo cliente** | "Cancelamento: sex, 15/01 às 09:00 está livre" | Horário liberado, primeiro nome do cliente, link para a agenda do dia. Enviado na hora, para dar tempo de preencher |
 | `booking_cancelled` | Cliente | Cancelar (cliente ou admin) | "Horário cancelado: sex, 15/01 às 09:00" | O que foi cancelado, motivo (se foi o admin), crédito devolvido (se plano), botão "Agendar outro horário" |
 | `booking_rescheduled` | Cliente | Remarcação pelo admin | "Seu horário mudou para sáb, 16/01 às 10:20" | Antes e depois, preço novo, `.ics` novo |
-| `booking_reminder` | Cliente | 24h antes (`reminder_hours_before`) | "Lembrete: amanhã às 09:00" | Data, hora, endereço, "Não vai poder ir? Cancele até {prazo}" |
+| `booking_reminder` | Cliente | 24h antes (`reminder_hours_before`) | "Lembrete: amanhã às 09:00" | Data, hora, endereço, "Não vai poder ir? Cancele até {prazo}" (se o prazo já passou: "Fale com a barbearia pelo WhatsApp") |
 | `plan_activated` | Cliente | Admin ativa o período | "Seu plano de janeiro está ativo" | Créditos, validade, botão "Agendar horário" |
 | `daily_summary` | Admin (e barbeiros) | 07h locais | "Agenda de hoje: 9 horários" | Lista do dia (hora, primeiro nome, plano ou avulso), cancelamentos desde o último resumo, link para o painel |
-| `admin_new_device` | Admin | Login em dispositivo novo | "Novo acesso ao painel" | Data, hora, navegador e sistema (sem IP completo), "Não foi você? Encerre as sessões e troque a senha" com link para `/admin/seguranca` |
+| `barber_invite` | Novo barbeiro | Convite pelo admin | "Convite para a agenda da {business_name}" | Link de uso único, válido por 48h, para cadastrar passkey e TOTP |
+| `admin_new_device` | Admin/barbeiro | Login em dispositivo novo | "Novo acesso ao painel" | Data, hora, navegador e sistema (sem IP completo), "Não foi você? Encerre as sessões e troque a senha" com link para `/admin/seguranca` |
 | `admin_security_change` | Admin | Mudança de senha, passkey ou 2FA | "Segurança da conta alterada" | O que mudou e quando |
 | `account_deleted` | Cliente | Exclusão concluída | "Sua conta foi excluída" | Confirmação, sem dados além do nome |
 
-Decisão de cota: **sem e-mail para o barbeiro a cada agendamento**. Ele vê tudo no painel e recebe o resumo diário. Isso mantém o envio dentro do plano grátis do Resend.
+Decisão de cota: **sem e-mail para o barbeiro a cada agendamento novo**. Ele vê tudo no painel e recebe o resumo diário. **Cancelamento pelo cliente gera e-mail imediato ao barbeiro**, porque o horário liberado precisa ser preenchido logo (decisão do dono). Isso mantém o envio dentro do plano grátis do Resend.
 
 ## 8.2 Regras de conteúdo
 
@@ -59,13 +61,13 @@ Plano grátis: **100 e-mails/dia e 3.000/mês**. Limites configuráveis em `sett
 | Tipo | Teto diário padrão | Prioridade |
 |---|---|---|
 | `login_code` | 40 (`otp_daily_cap`) | 1 (sem código, ninguém entra) |
-| `booking_confirmed`, `booking_cancelled`, `booking_rescheduled` | Sem teto próprio | 2 |
-| `admin_new_device`, `admin_security_change` | Sem teto próprio | 2 |
+| `booking_confirmed`, `booking_cancelled`, `booking_cancelled_barber`, `booking_rescheduled` | Sem teto próprio | 2 |
+| `admin_new_device`, `admin_security_change`, `barber_invite` | Sem teto próprio | 2 |
 | `booking_reminder`, `plan_activated`, `daily_summary`, `account_deleted` | Usam o que sobrar | 3 |
 
 - Contador diário no Redis (`email:count:YYYY-MM-DD`), zerado à meia-noite local.
 - Ao chegar a **80%** da cota diária, alerta ao admin. A partir de **95%**, só envia prioridade 1 e 2; a prioridade 3 fica para o dia seguinte (lembretes vencidos são descartados).
-- Estimativa num sábado cheio (30 atendimentos): 30 confirmações + 30 lembretes + 1 resumo + ~10 códigos ≈ **71 e-mails**. Folga razoável. Se a média passar de 70/dia por duas semanas, avisar para avaliar o plano pago.
+- Estimativa num sábado cheio (com 50 min por atendimento, ~13 horários num dia de 11h): 13 confirmações + 13 lembretes + ~3 cancelamentos × 2 + 1 resumo + ~10 códigos ≈ **43 e-mails**. Folga razoável. Se a média passar de 70/dia por duas semanas, avisar para avaliar o plano pago.
 
 ## 8.5 Domínio e entregabilidade
 

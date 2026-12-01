@@ -105,8 +105,9 @@ Gatilhos para subir de plano: e-mails acima de 70/dia de forma consistente (Rese
 - [ ] Domínio, DNS, HTTPS, HSTS; SSL Labs A+; Mozilla Observatory A ou mais.
 - [ ] SPF, DKIM e DMARC válidos; e-mails chegando na caixa de entrada.
 - [ ] Variáveis de produção conferidas; nenhuma chave de teste em produção.
-- [ ] Admin criado por CLI, com passkey e TOTP; códigos de recuperação impressos e entregues ao dono.
-- [ ] Seed `base` aplicado (preços, horários, configurações conferidos com o dono).
+- [ ] Admins (André e desenvolvedor) criados pela linha de comando, com passkey (o André com uma segunda passkey de reserva) e TOTP; códigos de recuperação impressos e entregues ao André.
+- [ ] Seed `base` aplicado (preços e configurações conferidos com o André).
+- [ ] Calendário do ano conferido pelo André; primeira semana aberta por ele no painel.
 - [ ] Backup e restauração testados.
 - [ ] Monitoramento e alertas recebidos num teste.
 - [ ] `/security-review` completo; ZAP sem achados altos; checklist ASVS preenchido.

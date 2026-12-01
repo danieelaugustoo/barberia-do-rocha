@@ -10,7 +10,7 @@ Cada área tem um arquivo próprio. Leia **este índice inteiro** e depois só o
 
 | Arquivo | Conteúdo | Leia quando for mexer em |
 |---|---|---|
-| [01-regras-de-negocio.md](especificacao/01-regras-de-negocio.md) | Preços, plano mensalista, dezembro, agendamento, cancelamento, no-show, tabela de casos | Qualquer coisa de preço, plano ou agenda |
+| [01-regras-de-negocio.md](especificacao/01-regras-de-negocio.md) | Preços, plano mensalista, dezembro, agenda da semana, feriados, limites, cancelamento, pagamentos, tabela de casos | Qualquer coisa de preço, plano, agenda ou calendário |
 | [02-arquitetura.md](especificacao/02-arquitetura.md) | Stack, módulos, camadas, estrutura de pastas, padrões transversais | Estrutura do projeto, novas dependências |
 | [03-banco-de-dados.md](especificacao/03-banco-de-dados.md) | Tabelas, colunas, constraints, índices, permissões, migrations, seeds | Schema, queries, migrations |
 | [04-backend-api.md](especificacao/04-backend-api.md) | Pipeline das rotas, contratos da API, erros, idempotência, casos de uso, jobs | Rotas, casos de uso, jobs |
@@ -25,7 +25,7 @@ Decisões importantes viram ADRs curtos em `docs/adr/` (formato: contexto, decis
 
 ## Antes de escrever qualquer código
 1. Leia este índice e o `01-regras-de-negocio.md`.
-2. Use a skill de **grilling** para me pressionar nas "Decisões em aberto" abaixo e em qualquer outra lacuna.
+2. As decisões de produto já foram fechadas com o dono (ver "Decisões tomadas"). Se encontrar uma lacuna nova, use a skill de **grilling** antes de assumir qualquer coisa.
 3. Proponha o plano de implementação em fases (ver "Forma de trabalho") e espere minha aprovação.
 
 ## Resumo do produto
@@ -39,30 +39,33 @@ Decisões importantes viram ADRs curtos em `docs/adr/` (formato: contexto, decis
 
 **Quem usa:**
 - **Cliente:** agenda pelo celular, sem senha, em poucos toques.
-- **Barbeiro (`BARBER`):** vê e opera a agenda.
-- **Admin (`ADMIN`):** dono da barbearia. Faz tudo: agenda, clientes, planos, preços, horários, relatórios.
+- **Barbeiro (`BARBER`):** vê e opera a própria agenda (hoje ninguém; preparado para um funcionário).
+- **Admin (`ADMIN`):** o André Rocha, dono e barbeiro, e o desenvolvedor. Fazem tudo: montar a semana, agenda, clientes, planos, pagamentos, preços, relatórios.
 
 **MVP inclui:** login por código no e-mail; agendamento e cancelamento; plano mensalista com créditos; painel admin; e-mails (código, confirmação, lembrete, cancelamento, resumo diário); PWA instalável; LGPD (exportar e excluir dados).
 
 **Fora do MVP (deixar preparado, não implementar):** pagamento online (Pix via Mercado Pago, Asaas ou Stripe, com webhooks idempotentes); WhatsApp automático; múltiplos serviços; múltiplas unidades; programa de fidelidade. No MVP, o pagamento é presencial e o admin marca a mensalidade como paga.
 
-## Decisões em aberto (pergunte antes de implementar)
-Para cada pergunta, a especificação já traz uma **sugestão padrão**. Siga a sugestão só se eu confirmar.
+## Decisões tomadas (grilling com o dono, dez/2026)
 
-1. Quantos barbeiros atendem hoje? Cada um tem agenda própria? *(Padrão: 1 barbeiro, modelo de dados pronto para vários.)*
-2. Duração real do atendimento e horário de funcionamento? *(Padrão: 40 min; ter a sex 9h–12h e 13h–20h; sáb 8h–18h; dom e seg fechado.)*
-3. Mensalista que já usou os 4 créditos pode agendar um 5º como avulso? *(Padrão: sim, pagando o preço avulso.)*
-4. Limite de uso do plano por semana? *(Padrão: sem limite semanal; máximo de 1 atendimento por dia por cliente.)*
-5. Em dezembro o mensalista paga os R$ 85? *(Padrão: não. O plano fica suspenso e ele paga avulso, R$ 35.)*
-6. Como é cobrado o plano, e os créditos valem antes do pagamento? *(Padrão: pagamento presencial; os créditos só valem depois que o admin marca o mês como pago.)*
-7. Prazo de cancelamento e regra de no-show? *(Padrão: cancelar até 2h antes; no-show consome o crédito; sem bloqueio automático, o admin vê o histórico e decide.)*
-8. Antecedência máxima e mínima para agendar? *(Padrão: até 30 dias à frente, no mínimo 60 min antes.)*
-9. Já existe domínio próprio? *(Padrão: `.com.br` no Registro.br, no CPF ou CNPJ do dono, DNS na Netlify.)*
-10. Quem terá acesso de admin além do dono? *(Padrão: só o dono; um funcionário entraria como `BARBER`.)*
-11. Por quanto tempo guardar dados de cliente inativo? *(Padrão: anonimizar depois de 24 meses sem agendamento.)*
-12. Se o admin perder o celular (passkey e TOTP), como recupera o acesso? *(Padrão: códigos de recuperação impressos, guardados com o dono.)*
-13. Mensalista que agenda para o mês seguinte antes de pagar esse mês? *(Padrão: o agendamento entra como avulso; quando o admin ativa o mês, pode converter para crédito com um botão.)*
-14. Atendimento confirmado que ninguém marcou no fim do dia? *(Padrão: um job marca como concluído às 23h59; o admin pode corrigir para no-show em até 7 dias.)*
+| Tema | Decisão | Detalhe em |
+|---|---|---|
+| Barbeiros | Só o André Rocha. Ele pode convidar um funcionário pelo painel (papel `BARBER`, agenda própria; o cliente passa a escolher "Com quem?") | 05, 07 |
+| Serviço | Único: corte + barba + sobrancelha, **50 min**. Preços editáveis pelo André | 01 1.2 |
+| Agenda | O André **abre a semana**: períodos por dia, divididos em horários de 50 min, com "Copiar semana anterior". Sem grade fixa | 01 1.4 |
+| Dias fechados | Domingos e feriados de **São Paulo capital** bloqueados automaticamente (fixos, móveis pela Páscoa, estadual e municipais); Carnaval e véspera de Natal/Ano Novo só avisam; o André fecha ou reabre qualquer dia; revisão anual em dezembro | 01 1.9 |
+| Janela | De **30 dias** à frente até **120 min** antes | 01 1.5 |
+| Limites por cliente | **2 por semana** (seg–dom, avulso ou mensalista, soma entre meses; o 3º é bloqueado) e 1 por dia | 01 1.6 |
+| Cancelamento | Pelo app até **5h antes**; se cair antes das 8h, vale até **22h da véspera**. O André recebe e-mail a cada cancelamento | 01 1.7 |
+| Plano | Mês do calendário, pago no começo do mês, por fora. Créditos valem ao ativar; sem "Pago" até o **dia 10**, os créditos futuros viram avulso até o pagamento. Dezembro não tem plano. 5º corte é avulso | 01 1.3 |
+| Mês seguinte antes da ativação | Entra como avulso e vira crédito sozinho quando o André ativar o mês | 01 1.3 |
+| Falta sem avisar | Consome o crédito do mensalista. Do avulso, só registro e alerta a partir de 2 faltas em 90 dias | 01 1.8 |
+| Pagamentos | Só registro: mensalidade (aguardando/pago) e avulso ("Concluído" = pago; "Concluído, não pagou" = pendente) | 01 1.8 |
+| Fechamento do dia | Job às 23h59 marca concluído e pago; correção em até 7 dias | 04 4.7 |
+| Admins | O André e o desenvolvedor, os dois com passkey + TOTP e auditoria. Criar admin só por linha de comando | 05 5.3 |
+| Perda de acesso | Códigos de recuperação impressos; em último caso, o desenvolvedor restaura com registro | 10 10.8 |
+| Retenção | Anonimizar clientes sem agendamento há **12 meses** | 03 3.10 |
+| **Pendente** | **Domínio** (o dono ainda vai decidir). Não bloqueia até a fase 4 (e-mails) | 10 10.7 |
 
 ## Forma de trabalho
 
@@ -71,11 +74,11 @@ Fases pequenas e entregáveis. Cada fase só termina com a **definição de pron
 | Fase | Entrega | Critério de aceite |
 |---|---|---|
 | 0. Fundação | Projeto Next.js, TypeScript strict, lint, CI, Postgres local, `env.ts`, headers de segurança, ADRs 001–007 | CI verde; `pnpm dev` sobe; headers presentes |
-| 1. Banco + domínio | Schema e migrations; domínio de preços, planos e disponibilidade em funções puras | 100% de cobertura no domínio; toda a tabela de casos de `01` passa |
+| 1. Banco + domínio | Schema e migrations; domínio de preços, planos, calendário, prazos e disponibilidade em funções puras | 100% de cobertura no domínio; toda a tabela de casos de `01` (1.10) passa |
 | 2. Autenticação | Login do cliente por código, cadastro, sessões, rate limit, Turnstile; admin com passkey/TOTP | Testes de segurança de auth da seção 5.13 passando |
 | 3. Agendamento | Disponibilidade, criar e cancelar (idempotente, concorrência), meus agendamentos | Testes de concorrência e idempotência passando; E2E do fluxo do cliente |
 | 4. Notificações | Outbox, Resend, confirmação, cancelamento, lembrete, resumo diário | E-mail único por evento mesmo com retry; cota respeitada |
-| 5. Painel admin | Hoje, agenda, encaixe, clientes, planos, configurações, preços, relatórios, auditoria | E2E do fluxo admin; auditoria gravada em toda ação |
+| 5. Painel admin | Montar semana, Hoje, agenda, encaixe, pagamentos, clientes, planos, calendário, configurações, preços, equipe, relatórios, auditoria | E2E do fluxo admin; auditoria gravada em toda ação |
 | 6. Polimento | PWA, acessibilidade, LGPD (exportar/excluir), páginas legais, performance | axe sem violações; Lighthouse dentro do orçamento |
 | 7. Lançamento | Deploy de produção, domínio, DNS, monitoramento, backups | Checklist de lançamento de `10-operacao.md` completo |
 
