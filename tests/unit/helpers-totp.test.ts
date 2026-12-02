@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { secretFromUri, totp } from "../helpers/totp";
+import { base32Encode, secretFromUri, totp } from "../helpers/totp";
 
 // Vetores do RFC 6238 (Apêndice B, SHA-1, segredo ASCII "12345678901234567890"), 6 dígitos.
-const SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+const SECRET = base32Encode(new TextEncoder().encode("12345678901234567890"));
 
 describe("totp (gerador de teste)", () => {
+  it("base32Encode bate com o valor conhecido do RFC 4648", () => {
+    expect(base32Encode(new TextEncoder().encode("foobar"))).toBe("MZXW6YTBOI");
+    expect(base32Encode(new Uint8Array())).toBe("");
+  });
+
   it.each([
     [59, "287082"],
     [1111111109, "081804"],

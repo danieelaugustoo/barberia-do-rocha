@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as s from "@/shared/db/schema";
 import { db, resetDb } from "../helpers";
+import { NEW_PW, WRONG_PW } from "../../helpers/fake-credentials";
 import { createAuthKit, type AuthKit } from "./kit";
 
 const CHROME_WIN =
@@ -117,7 +118,7 @@ describe("falhas e mudanças de segurança", () => {
       "/change-password",
       {
         currentPassword: PASSWORD,
-        newPassword: "outra-senha-bem-longa-2",
+        newPassword: NEW_PW,
         revokeOtherSessions: false,
       },
       { ip: IP, cookie: cookieOf(login), userAgent: CHROME_WIN },
@@ -128,7 +129,7 @@ describe("falhas e mudanças de segurança", () => {
     expect(mail?.text).toContain("A senha foi alterada");
     const [row] = await audit("auth.security_change");
     expect(row?.after).toEqual({ what: "PASSWORD" });
-    expect(JSON.stringify(await db.select().from(s.auditLog))).not.toContain("outra-senha");
+    expect(JSON.stringify(await db.select().from(s.auditLog))).not.toContain(NEW_PW);
   });
 
   it("troca de senha tira a obrigação de trocar a senha provisória", async () => {
@@ -139,7 +140,7 @@ describe("falhas e mudanças de segurança", () => {
       "/change-password",
       {
         currentPassword: PASSWORD,
-        newPassword: "outra-senha-bem-longa-2",
+        newPassword: NEW_PW,
         revokeOtherSessions: true,
       },
       { ip: IP, cookie: cookieOf(login), userAgent: CHROME_WIN },
@@ -155,7 +156,7 @@ describe("falhas e mudanças de segurança", () => {
     const login = await signIn(CHROME_WIN);
     await kit.post(
       "/change-password",
-      { currentPassword: "errada-errada-errada", newPassword: "outra-senha-bem-longa-2" },
+      { currentPassword: WRONG_PW, newPassword: NEW_PW },
       { ip: IP, cookie: cookieOf(login), userAgent: CHROME_WIN },
     );
     const [user] = await db.select().from(s.user).where(eq(s.user.id, userId));
@@ -168,7 +169,7 @@ describe("falhas e mudanças de segurança", () => {
     kit.emailSender.clear();
     const res = await kit.post(
       "/change-password",
-      { currentPassword: "errada-errada-errada", newPassword: "outra-senha-bem-longa-2" },
+      { currentPassword: WRONG_PW, newPassword: NEW_PW },
       { ip: IP, cookie: cookieOf(login), userAgent: CHROME_WIN },
     );
     expect(res.status).toBeGreaterThanOrEqual(400);

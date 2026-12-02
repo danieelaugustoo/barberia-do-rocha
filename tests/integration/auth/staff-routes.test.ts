@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as s from "@/shared/db/schema";
 import { db, resetDb } from "../helpers";
+import { STAFF_PW } from "../../helpers/fake-credentials";
 import { APP_URL, createAuthKit, type AuthKit } from "./kit";
 
 const holder = vi.hoisted(() => ({ container: undefined as unknown }));
@@ -34,7 +35,7 @@ async function staff(over: { enrolled: boolean; role?: "ADMIN" | "BARBER" }) {
   const id = await kit.seedStaff({
     email: `${(over.role ?? "ADMIN").toLowerCase()}-${Math.random().toString(36).slice(2, 8)}@example.com`,
     role: over.role ?? "ADMIN",
-    password: "senha-qualquer-longa-1",
+    password: STAFF_PW,
   });
   if (over.enrolled) {
     await db
