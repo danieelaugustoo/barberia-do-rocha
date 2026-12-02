@@ -19,6 +19,7 @@ export function serverEnv(): Record<string, string> {
     IP_HASH_SECRET: "e2e-ip-hash-".padEnd(40, "y"),
     EMAIL_DRIVER: "file",
     EMAIL_OUTBOX_FILE: OUTBOX,
+    TEST_SKIP_PWNED_CHECK: "1", // sem internet no teste
     TURNSTILE_SECRET_KEY: "stub",
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: "stub",
     TURNSTILE_VERIFY_URL: `${APP_URL}/api/dev/turnstile-verify`,

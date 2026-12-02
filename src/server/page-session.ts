@@ -12,3 +12,19 @@ export const getPageSession = cache(async () => {
   const { getSessionOrNull } = await import("@/modules/auth");
   return getSessionOrNull(await headers(), getContainer().sessionDeps);
 });
+
+/** Pendências da inscrição do funcionário (senha, app autenticador, passkey), para a tela de segurança. */
+export const getEnrollmentMissing = cache(async () => {
+  const session = await getPageSession();
+  if (!session || session.role === "CLIENT") return null;
+  const { getContainer } = await import("./container");
+  const { enrollmentStatus } = await import("@/modules/auth");
+  const user = await getContainer().sessionDeps.repo.loadUser(session.userId);
+  if (!user) return null;
+  return enrollmentStatus({
+    role: session.role,
+    twoFactorEnabled: user.twoFactorEnabled,
+    passkeyCount: user.passkeyCount,
+    mustChangePassword: user.mustChangePassword,
+  }).missing;
+});

@@ -24,3 +24,10 @@ export async function services() {
   const { getContainer } = await import("./container");
   return getContainer().services;
 }
+
+/** Operações de sessão já ligadas ao banco (import dinâmico pelo mesmo motivo). */
+export async function sessionOps() {
+  const { getContainer } = await import("./container");
+  const { revokeOtherSessions } = getContainer();
+  return { revokeOtherSessions };
+}

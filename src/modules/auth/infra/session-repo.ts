@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as s from "@/shared/db/schema";
 import type { Role } from "../domain/session-types";
@@ -33,6 +33,8 @@ export interface SessionRepo {
   touchActivity(userId: string, now: Date): Promise<void>;
   revokeSession(sessionId: string): Promise<void>;
   revokeAllSessions(userId: string): Promise<void>;
+  /** Encerra todas as sessões do usuário, menos a indicada. Devolve quantas encerrou. */
+  revokeOtherSessions(userId: string, keepSessionId: string): Promise<number>;
 }
 
 const DAY_MS = 86_400_000;
@@ -98,6 +100,14 @@ export function createSessionRepo(db: Db): SessionRepo {
 
     async revokeAllSessions(userId) {
       await db.delete(s.session).where(eq(s.session.userId, userId));
+    },
+
+    async revokeOtherSessions(userId, keepSessionId) {
+      const rows = await db
+        .delete(s.session)
+        .where(and(eq(s.session.userId, userId), ne(s.session.id, keepSessionId)))
+        .returning({ id: s.session.id });
+      return rows.length;
     },
   };
 }

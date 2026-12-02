@@ -70,4 +70,11 @@ describe("opções do Better Auth", () => {
     expect(JSON.stringify([logger.error.mock.calls, logger.info.mock.calls])).not.toContain("ana@");
     expect(logger.warn).not.toHaveBeenCalled();
   });
+
+  it("2FA: 'confiar neste dispositivo' é neutralizado (1 s), para o funcionário nunca pular o segundo fator por 30 dias", () => {
+    const tf = dev.plugins.find((p) => p.id === "two-factor") as {
+      options?: { trustDeviceMaxAge?: number };
+    };
+    expect(tf.options?.trustDeviceMaxAge).toBe(1);
+  });
 });

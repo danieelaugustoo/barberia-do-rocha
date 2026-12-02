@@ -94,6 +94,7 @@ export async function createAuthKit(
     logger,
     limitIdentity: createIdentityLimiter({ limiter }),
     staffEvents,
+    pwnedCheck: true,
   });
   // `testUtils` cria sessões reais (passando pelos mesmos hooks) sem o fluxo de e-mail; só em teste.
   const auth = betterAuth({
@@ -179,8 +180,10 @@ export async function createAuthKit(
   }
 
   /** O mesmo que o container do app entrega às rotas, ligado ao banco de teste e ao relógio do kit. */
-  const sessionDeps = { auth, repo: createSessionRepo(db), clock };
+  const sessionRepo = createSessionRepo(db);
+  const sessionDeps = { auth, repo: sessionRepo, clock };
   const container = {
+    revokeOtherSessions: sessionRepo.revokeOtherSessions,
     withRoute: createRouteFactory({
       requireSession: (headers, o) => requireSession(headers, o, sessionDeps),
       limiter,

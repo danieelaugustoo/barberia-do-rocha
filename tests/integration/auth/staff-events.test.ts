@@ -131,6 +131,37 @@ describe("falhas e mudanças de segurança", () => {
     expect(JSON.stringify(await db.select().from(s.auditLog))).not.toContain("outra-senha");
   });
 
+  it("troca de senha tira a obrigação de trocar a senha provisória", async () => {
+    const userId = await kit.seedStaff({ email: EMAIL, role: "ADMIN", password: PASSWORD });
+    await db.update(s.user).set({ mustChangePassword: true }).where(eq(s.user.id, userId));
+    const login = await signIn(CHROME_WIN);
+    const res = await kit.post(
+      "/change-password",
+      {
+        currentPassword: PASSWORD,
+        newPassword: "outra-senha-bem-longa-2",
+        revokeOtherSessions: true,
+      },
+      { ip: IP, cookie: cookieOf(login), userAgent: CHROME_WIN },
+    );
+    expect(res.status).toBe(200);
+    const [user] = await db.select().from(s.user).where(eq(s.user.id, userId));
+    expect(user?.mustChangePassword).toBe(false);
+  });
+
+  it("troca de senha que falha não tira a obrigação de trocar", async () => {
+    const userId = await kit.seedStaff({ email: EMAIL, role: "ADMIN", password: PASSWORD });
+    await db.update(s.user).set({ mustChangePassword: true }).where(eq(s.user.id, userId));
+    const login = await signIn(CHROME_WIN);
+    await kit.post(
+      "/change-password",
+      { currentPassword: "errada-errada-errada", newPassword: "outra-senha-bem-longa-2" },
+      { ip: IP, cookie: cookieOf(login), userAgent: CHROME_WIN },
+    );
+    const [user] = await db.select().from(s.user).where(eq(s.user.id, userId));
+    expect(user?.mustChangePassword).toBe(true);
+  });
+
   it("troca de senha que falha (senha atual errada): sem e-mail e sem auditoria de mudança", async () => {
     await kit.seedStaff({ email: EMAIL, role: "ADMIN", password: PASSWORD });
     const login = await signIn(CHROME_WIN);

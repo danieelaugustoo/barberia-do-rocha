@@ -22,6 +22,8 @@ export interface DeviceRepo {
   loadUser(
     userId: string,
   ): Promise<{ id: string; role: "CLIENT" | "BARBER" | "ADMIN"; email: string } | null>;
+  /** Senha provisória trocada: o funcionário deixa de ser forçado a trocar. */
+  clearMustChangePassword(userId: string): Promise<void>;
 }
 
 export function createDeviceRepo(db: Db): DeviceRepo {
@@ -62,6 +64,9 @@ export function createDeviceRepo(db: Db): DeviceRepo {
         .from(s.user)
         .where(eq(s.user.email, email));
       return row ? { ...row, role: row.role as "CLIENT" | "BARBER" | "ADMIN" } : null;
+    },
+    async clearMustChangePassword(userId) {
+      await db.update(s.user).set({ mustChangePassword: false }).where(eq(s.user.id, userId));
     },
     async loadUser(userId) {
       const [row] = await db

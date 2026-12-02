@@ -92,6 +92,10 @@ describe("parseEnv em produção (fase 2)", () => {
     );
   });
 
+  it("recusa o desvio da checagem de senha vazada (só para teste offline) em produção", () => {
+    expect(messageOf({ ...PROD, TEST_SKIP_PWNED_CHECK: "1" })).toMatch(/TEST_SKIP_PWNED_CHECK/);
+  });
+
   it("recusa a chave de teste do CAPTCHA (`stub`) em produção", () => {
     expect(messageOf({ ...PROD, NEXT_PUBLIC_TURNSTILE_SITE_KEY: "stub" })).toMatch(
       /NEXT_PUBLIC_TURNSTILE_SITE_KEY/,

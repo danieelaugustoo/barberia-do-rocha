@@ -33,6 +33,8 @@ export type AuthDeps = {
   turnstile: { secretKey: string; verifyUrl?: string };
   clock: Clock;
   otpExpiresIn?: number;
+  /** Checagem de senha vazada (HIBP). Só testes offline a desligam; produção recusa o desvio. */
+  pwnedCheck: boolean;
   /** Alertas e auditoria de funcionários (dispositivo novo, mudanças de segurança, falhas de login). */
   staffEvents: StaffEvents;
   /** Logger do app: o do Better Auth passa por ele, sem os argumentos. */
@@ -51,6 +53,7 @@ export const STUB_DEPS: AuthDeps = {
   logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
   limitIdentity: async () => undefined,
   staffEvents: NOOP_STAFF_EVENTS,
+  pwnedCheck: true,
 };
 
 function toApiError(error: unknown, message = "Muitas tentativas. Tente mais tarde."): never {
@@ -270,8 +273,10 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
           }
         },
       }),
-      twoFactor({ issuer: APP_NAME }),
-      haveIBeenPwned(),
+      // `trustDevice` deixaria o funcionário pular o segundo fator por 30 dias nesse navegador, o
+      // que contradiz a sessão de 8 h: com 1 s de validade o recurso não faz nada.
+      twoFactor({ issuer: APP_NAME, trustDeviceMaxAge: 1 }),
+      haveIBeenPwned({ enabled: deps.pwnedCheck }),
       passkey({ rpName: APP_NAME }),
       admin({ defaultRole: "CLIENT", adminRoles: ["ADMIN"] }),
     ],

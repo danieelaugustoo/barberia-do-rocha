@@ -25,6 +25,8 @@ const baseSchema = z.object({
   EMAIL_DRIVER: z.enum(["fake", "file", "resend"]).default("fake"),
   EMAIL_OUTBOX_FILE: optionalText,
   TURNSTILE_VERIFY_URL: optionalText,
+  // Só E2E/teste offline: a checagem de senha vazada (HIBP) consulta a internet.
+  TEST_SKIP_PWNED_CHECK: optionalText,
 });
 
 // Em produção, tudo que protege o login é obrigatório e nada de teste pode estar ligado.
@@ -50,6 +52,7 @@ const schema = baseSchema.superRefine((env, ctx) => {
   if (env.EMAIL_DRIVER !== "resend") fail("EMAIL_DRIVER", "em produção só `resend`");
   if (env.NEXT_PUBLIC_TURNSTILE_SITE_KEY === "stub")
     fail("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "a chave de teste `stub` é proibida em produção");
+  if (env.TEST_SKIP_PWNED_CHECK) fail("TEST_SKIP_PWNED_CHECK", "proibida em produção");
   if (env.TURNSTILE_VERIFY_URL) fail("TURNSTILE_VERIFY_URL", "proibida em produção");
 });
 

@@ -120,6 +120,7 @@ export function createStaffEvents(deps: StaffEventsDeps): StaffEvents {
           const user = await deps.devices.loadUser(userId);
           if (!user || user.role === "CLIENT") return;
           const now = deps.clock.now();
+          if (what === "PASSWORD") await deps.devices.clearMustChangePassword(userId);
           await deps.audit({
             actorId: userId,
             actorKind: user.role,

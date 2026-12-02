@@ -83,6 +83,7 @@ function build() {
       logger,
       limitIdentity: createIdentityLimiter({ limiter }),
       staffEvents,
+      pwnedCheck: !env.TEST_SKIP_PWNED_CHECK,
     }),
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL ?? appUrl,
@@ -121,6 +122,7 @@ function build() {
     },
     sessionDeps,
     revokeAllSessions: sessionRepo.revokeAllSessions,
+    revokeOtherSessions: sessionRepo.revokeOtherSessions,
   };
 }
 
