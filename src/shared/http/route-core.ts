@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AuthedSession, SessionOpts } from "@/modules/auth";
 import { DomainError } from "../errors";
 import type { AppLogger } from "../logger";
-import type { PolicyName, RateLimiter } from "../ratelimit";
+import { POLICIES, type PolicyName, type RateLimiter } from "../ratelimit";
 import type { Clock } from "../time";
 import { clientIp } from "./client-ip";
 import { problemFor, type FieldError } from "./problem";
@@ -78,6 +78,13 @@ export function createRouteFactory(deps: RouteDeps) {
     config: RouteConfig<BS, QS>,
     handler: (args: HandlerArgs<BS, QS>) => Promise<unknown>,
   ): (req: Request) => Promise<Response> {
+    // Política por usuário numa rota sem sessão falharia aberta em silêncio: recusa na montagem.
+    if (
+      config.rateLimit &&
+      config.auth === "public" &&
+      POLICIES[config.rateLimit].rules.some((r) => r.by === "user")
+    )
+      throw new Error(`rateLimit "${config.rateLimit}" exige sessão (auth: "public")`);
     return async (req) => {
       const startedAt = deps.clock.now().getTime();
       const requestId = deps.newRequestId();
@@ -113,13 +120,22 @@ export function createRouteFactory(deps: RouteDeps) {
           }
 
           const ip = clientIp(req.headers);
-          const decisions = [];
-          if (config.rateLimit)
-            decisions.push(
-              await deps.limiter.check(config.rateLimit, { user: session?.userId, ip }),
-            );
-          decisions.push(await deps.limiter.check("global", { ip }));
-          for (const d of decisions) {
+          // Global (por IP) primeiro e, ao primeiro "não", para: quem já foi barrado não gasta o
+          // balde do usuário da rota.
+          const checks: (() => ReturnType<RouteDeps["limiter"]["check"]>)[] = [
+            () => deps.limiter.check("global", { ip }),
+            ...(config.rateLimit
+              ? [
+                  () =>
+                    deps.limiter.check(config.rateLimit as PolicyName, {
+                      user: session?.userId,
+                      ip,
+                    }),
+                ]
+              : []),
+          ];
+          for (const run of checks) {
+            const d = await run();
             if (d.allowed) continue;
             if (d.reason === "UNAVAILABLE") return problem("SERVICE_UNAVAILABLE");
             return problem("RATE_LIMITED", { retryAfterSeconds: d.retryAfterSeconds }, undefined, {
@@ -153,15 +169,24 @@ export function createRouteFactory(deps: RouteDeps) {
           return result instanceof Response ? result : Response.json(result ?? {});
         } catch (error) {
           if (error instanceof DomainError) return problem(error.code, error.meta ?? {});
-          const e = error as { name?: string; code?: unknown; stack?: string };
-          // Nunca a mensagem (pode trazer SQL ou valores): só o tipo, o código e os quadros da pilha.
+          const e = error as {
+            name?: string;
+            code?: unknown;
+            stack?: string;
+            cause?: { code?: unknown };
+          };
+          // Nunca a mensagem (pode trazer SQL e parâmetros, com dado pessoal): só o tipo, o código
+          // (o do Postgres vem em `cause`) e as linhas "at" da pilha, que não carregam a mensagem.
           deps.logger.error(
             {
               requestId,
               route: config.route,
               errorName: e.name,
-              errorCode: e.code,
-              frames: e.stack?.split("\n").slice(1, 8),
+              errorCode: e.cause?.code ?? e.code,
+              frames: e.stack
+                ?.split("\n")
+                .filter((l) => l.startsWith("    at "))
+                .slice(0, 7),
             },
             "erro inesperado",
           );

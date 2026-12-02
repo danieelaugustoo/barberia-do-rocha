@@ -9,6 +9,7 @@ import { createSessionRepo } from "@/modules/auth/infra/session-repo";
 import { createRouteFactory } from "@/shared/http/route-core";
 import { createAuthRouteHandler } from "@/modules/auth/application/auth-route";
 import { createLoginCodeGate, createLoginCodeSender } from "@/modules/auth/application/login-code";
+import { createIdentityLimiter } from "@/modules/auth/application/identity-limit";
 import { authOptions } from "@/modules/auth/infra/auth-options";
 import { FakeEmailSender } from "@/shared/email";
 import { RateLimiter, type RedisLike } from "@/shared/ratelimit";
@@ -78,6 +79,8 @@ export async function createAuthKit(
     turnstile: { secretKey: "t".repeat(20), verifyUrl: captchaStub.url },
     clock,
     otpExpiresIn: opts.otpExpiresIn,
+    logger,
+    limitIdentity: createIdentityLimiter({ limiter }),
   });
   // `testUtils` cria sessões reais (passando pelos mesmos hooks) sem o fluxo de e-mail; só em teste.
   const auth = betterAuth({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authPolicyFor } from "@/modules/auth";
+import { authPolicyFor, isAllowedAuthPath } from "@/modules/auth";
 
 describe("authPolicyFor (todo caminho tem política)", () => {
   it.each([
@@ -38,5 +38,58 @@ describe("authPolicyFor (todo caminho tem política)", () => {
       expect(authPolicyFor("POST", path).policy).toBe("otp-request");
     }
     expect(authPolicyFor("post", "/sign-in/email").policy).toBe("admin-login");
+  });
+});
+
+describe("isAllowedAuthPath (lista de caminhos permitidos; o resto é 404)", () => {
+  it.each([
+    "/email-otp/send-verification-otp",
+    "/sign-in/email-otp",
+    "/sign-in/email",
+    "/sign-out",
+    "/get-session",
+    "/change-password",
+    "/two-factor/verify-totp",
+    "/passkey/verify-authentication",
+    "/list-sessions",
+    "/revoke-session",
+  ])("permite %s", (path) => {
+    expect(isAllowedAuthPath(path)).toBe(true);
+    expect(isAllowedAuthPath(`/api/auth${path}`)).toBe(true);
+  });
+
+  it.each([
+    "/email-otp/request-password-reset",
+    "/email-otp/reset-password",
+    "/email-otp/verify-email",
+    "/email-otp/change-email",
+    "/email-otp/request-email-change",
+    "/email-otp/check-verification-otp",
+    "/forget-password/email-otp",
+    "/reset-password",
+    "/request-password-reset",
+    "/admin/update-user",
+    "/admin/list-users",
+    "/admin/set-role",
+    "/sign-in/social",
+    "/update-user",
+    "/change-email",
+    "/coisa/nova",
+    "/",
+    "",
+  ])("recusa %s", (path) => {
+    expect(isAllowedAuthPath(path)).toBe(false);
+    expect(isAllowedAuthPath(`/api/auth${path}`)).toBe(false);
+  });
+
+  it.each([
+    "/Email-OTP/reset-password",
+    "/get-session/",
+    "//email-otp/reset-password",
+    "/email-otp/reset-password/",
+    "/email-otp/send-verification-otp/../reset-password",
+    "/GET-SESSION",
+  ])("variação de caminho %s não passa", (path) => {
+    expect(isAllowedAuthPath(path)).toBe(false);
   });
 });

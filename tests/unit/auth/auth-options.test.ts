@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { authOptions, STUB_DEPS } from "@/modules/auth/infra/auth-options";
 
 const dev = authOptions({} as never, STUB_DEPS);
@@ -33,12 +33,41 @@ describe("opções do Better Auth", () => {
     });
   });
 
-  it.each(["/update-user", "/admin/ban-user", "/reset-password", "/change-email"])(
-    "caminho %s está desligado",
-    (path) => expect(dev.disabledPaths).toContain(path),
-  );
+  it.each([
+    "/update-user",
+    "/admin/ban-user",
+    "/reset-password",
+    "/change-email",
+    "/email-otp/request-password-reset",
+    "/email-otp/reset-password",
+    "/email-otp/verify-email",
+    "/email-otp/change-email",
+    "/email-otp/request-email-change",
+    "/admin/update-user",
+    "/admin/list-users",
+    "/admin/get-user",
+    "/admin/list-user-sessions",
+    "/admin/revoke-user-session",
+    "/admin/revoke-user-sessions",
+    "/admin/has-permission",
+  ])("caminho %s está desligado", (path) => expect(dev.disabledPaths).toContain(path));
 
   it("só a origem do app é confiável", () => {
     expect(prod.trustedOrigins).toEqual(["https://barbearia.example"]);
+  });
+
+  it("o log do Better Auth passa pelo nosso logger e descarta os argumentos (podem ter dado pessoal)", () => {
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const o = authOptions({} as never, { ...STUB_DEPS, logger });
+    const log = o.logger.log as (...args: unknown[]) => void; // o Better Auth passa argumentos extras
+    log("error", "falha ao rodar tarefa", new Error("params: ana@example.com"), {
+      email: "ana@example.com",
+    });
+    log("success", "ok");
+    log("debug", "ruído");
+    expect(logger.error).toHaveBeenCalledWith({}, "falha ao rodar tarefa");
+    expect(logger.info).toHaveBeenCalledWith({}, "ok");
+    expect(JSON.stringify([logger.error.mock.calls, logger.info.mock.calls])).not.toContain("ana@");
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 });

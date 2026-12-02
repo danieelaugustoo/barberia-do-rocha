@@ -313,6 +313,24 @@ describe("8 e 9: resultado e erros", () => {
     expect(logs.some((l) => l.level === "error")).toBe(true);
   });
 
+  it("o log do erro inesperado não leva a mensagem nem os parâmetros da consulta (pilha só com linhas 'at')", async () => {
+    const { withRoute, logs } = setup();
+    const error = Object.assign(
+      new Error("Failed query: insert into user\nparams: ana@example.com,+5511912345678"),
+      { cause: { code: "23505" } },
+    );
+    await withRoute({ route: "/r", auth: "client" }, async () => {
+      throw error;
+    })(req({ body: "{}" }));
+    const entry = logs.find((l) => l.level === "error");
+    const text = JSON.stringify(entry);
+    expect(text).not.toContain("ana@example.com");
+    expect(text).not.toContain("5511912345678");
+    expect(text).not.toContain("params:");
+    expect(entry?.obj.errorCode).toBe("23505");
+    for (const f of entry?.obj.frames as string[]) expect(f.trim().startsWith("at ")).toBe(true);
+  });
+
   it("handler pode devolver uma Response pronta", async () => {
     const { withRoute } = setup();
     const res = await withRoute(
@@ -371,5 +389,35 @@ describe("ordem dos passos (04, 4.1)", () => {
       return {};
     })(req({ body: "{}" }));
     expect(calls).toEqual(["session", "limiter", "limiter", "handler"]); // política da rota + global
+  });
+});
+
+describe("limite: ordem e configuração", () => {
+  it("o global (por IP) vem primeiro e, se nega, o limite da rota nem é consultado", async () => {
+    const seen: string[] = [];
+    const { withRoute } = setup({
+      limiter: {
+        check: vi.fn(async (policy: string) => {
+          seen.push(policy);
+          return policy === "global"
+            ? ({ allowed: false, reason: "LIMITED", retryAfterSeconds: 30 } as const)
+            : ({ allowed: true } as const);
+        }),
+      },
+    });
+    const res = await withRoute(
+      { route: "/r", auth: "client", rateLimit: "profile" },
+      async () => ({}),
+    )(req({ body: "{}" }));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("30");
+    expect(seen).toEqual(["global"]);
+  });
+
+  it("política por usuário em rota pública é erro de configuração (não falha aberta em silêncio)", () => {
+    const { withRoute } = setup();
+    expect(() =>
+      withRoute({ route: "/r", auth: "public", rateLimit: "profile" }, async () => ({})),
+    ).toThrow(/rateLimit/);
   });
 });

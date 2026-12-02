@@ -10,6 +10,7 @@ import {
   createLoginCodeSender,
   OTP_DAILY_CAP_DEFAULT,
 } from "@/modules/auth/application/login-code";
+import { createIdentityLimiter } from "@/modules/auth/application/identity-limit";
 import { authOptions } from "@/modules/auth/infra/auth-options";
 import { createSessionRepo } from "@/modules/auth/infra/session-repo";
 import { db } from "@/shared/db/client";
@@ -68,6 +69,8 @@ function build() {
         verifyUrl: env.TURNSTILE_VERIFY_URL,
       },
       clock,
+      logger,
+      limitIdentity: createIdentityLimiter({ limiter }),
     }),
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL ?? appUrl,

@@ -70,7 +70,7 @@ describe("plugin admin: só o que o produto usa fica no ar (05, 5.3 e 5.7)", () 
 
   it("controle: um endpoint que mantemos existe (pede login, não é 404)", async () => {
     const res = await auth.handler(
-      new Request("http://localhost:3100/api/auth/admin/list-users?limit=1", {
+      new Request("http://localhost:3100/api/auth/list-sessions", {
         method: "GET",
         headers: { origin: "http://localhost:3100" },
       }),

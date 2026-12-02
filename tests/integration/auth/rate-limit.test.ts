@@ -88,9 +88,66 @@ describe("limites do login (05, 5.5)", () => {
 
   it("caminho sem política própria cai no limite global por IP (100/min)", async () => {
     kit = await createAuthKit();
-    const hit = () => kit!.post("/get-session-inexistente", {}, { ip: "203.0.113.30" });
+    const hit = () => kit!.post("/sign-out", {}, { ip: "203.0.113.30" });
     for (let i = 0; i < 100; i++) expect((await hit()).status).not.toBe(429);
     const res = await hit();
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+});
+
+describe("quem não passou no captcha não gasta o balde do e-mail alheio", () => {
+  const VICTIM = "vitima@example.com";
+
+  it("pedidos sem captcha (de vários IPs) não travam o e-mail da vítima", async () => {
+    kit = await createAuthKit();
+    for (let i = 0; i < 12; i++) {
+      const res = await kit.post(
+        "/email-otp/send-verification-otp",
+        { email: VICTIM, type: "sign-in" },
+        { ip: `198.51.100.${i + 1}`, token: "ruim" },
+      );
+      expect(res.status).toBe(403);
+    }
+    const ok = await ask(kit, VICTIM, "203.0.113.50");
+    expect(ok.status).toBe(200);
+    expect(kit.emailSender.sent).toHaveLength(1);
+  });
+
+  it("um IP que estourou o próprio limite não consome o balde do e-mail", async () => {
+    kit = await createAuthKit();
+    for (let i = 0; i < 30; i++) {
+      await kit.post(
+        "/email-otp/send-verification-otp",
+        { email: VICTIM, type: "sign-in" },
+        { ip: "198.51.100.200", token: "ruim" },
+      );
+    }
+    expect((await ask(kit, VICTIM, "203.0.113.51")).status).toBe(200);
+  });
+
+  it("login de senha sem captcha não trava a conta (trava por conta só depois do captcha)", async () => {
+    kit = await createAuthKit();
+    for (let i = 0; i < 12; i++) {
+      await kit.post(
+        "/sign-in/email",
+        { email: "admin@example.com", password: "x".repeat(14) },
+        { ip: `198.51.100.${i + 1}`, token: "ruim" },
+      );
+    }
+    const res = await kit.post(
+      "/sign-in/email",
+      { email: "admin@example.com", password: "x".repeat(14) },
+      { ip: "203.0.113.52" },
+    );
+    expect(res.status).not.toBe(429);
+  });
+
+  it("depois do captcha, o limite por e-mail continua valendo (429 com Retry-After)", async () => {
+    kit = await createAuthKit();
+    for (let i = 0; i < 3; i++)
+      expect((await ask(kit, VICTIM, `203.0.113.${60 + i}`)).status).toBe(200);
+    const res = await ask(kit, VICTIM, "203.0.113.70");
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
   });

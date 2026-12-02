@@ -1,14 +1,16 @@
 import { passkey } from "@better-auth/passkey";
 import type { BetterAuthOptions } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin, captcha, emailOTP, haveIBeenPwned, twoFactor } from "better-auth/plugins";
 import * as schema from "@/shared/db/schema";
 import { DomainError } from "@/shared/errors";
+import type { AppLogger } from "@/shared/logger";
 import type { Clock } from "@/shared/time";
 import { normalizeEmail } from "../domain/email";
+import { CAPTCHA_PATHS } from "../domain/auth-policies";
 import { sessionTimes } from "../domain/session-policy";
 import type { Role } from "../domain/session-types";
 
@@ -28,6 +30,10 @@ export type AuthDeps = {
   turnstile: { secretKey: string; verifyUrl?: string };
   clock: Clock;
   otpExpiresIn?: number;
+  /** Logger do app: o do Better Auth passa por ele, sem os argumentos. */
+  logger: AppLogger;
+  /** Limite por e-mail/conta, depois do captcha. Lança DomainError (429/503) se recusa. */
+  limitIdentity: (path: string, email: string) => Promise<void>;
 };
 
 /** Valores de mentira só para a CLI de schema, que não executa nada disto. */
@@ -37,17 +43,24 @@ export const STUB_DEPS: AuthDeps = {
   appUrl: "http://localhost:3000",
   turnstile: { secretKey: "stub" },
   clock: { now: () => new Date(0) },
+  logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
+  limitIdentity: async () => undefined,
 };
 
-function toApiError(error: unknown): never {
+function toApiError(error: unknown, message = "Muitas tentativas. Tente mais tarde."): never {
   if (error instanceof DomainError && error.code === "RATE_LIMITED") {
     const retry = Number(error.meta?.retryAfterSeconds ?? 60);
     throw new APIError(
       "TOO_MANY_REQUESTS",
-      { message: "Muitos códigos pedidos hoje. Tente amanhã." },
+      { message, code: "RATE_LIMITED" },
       { "Retry-After": String(retry) },
     );
   }
+  if (error instanceof DomainError && error.code === "SERVICE_UNAVAILABLE")
+    throw new APIError("SERVICE_UNAVAILABLE", {
+      message: "Serviço indisponível. Tente em instantes.",
+      code: "SERVICE_UNAVAILABLE",
+    });
   throw error;
 }
 
@@ -83,6 +96,15 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
     },
     // O limite é nosso (Upstash, política por rota): o interno é em memória e não vale em serverless.
     rateLimit: { enabled: false },
+    // O logger padrão imprime objetos de erro inteiros (consulta com parâmetros, destinatário do
+    // e-mail). Aqui só a mensagem passa, pelo logger do app.
+    logger: {
+      // Os argumentos extras que o Better Auth passa depois da mensagem são descartados de propósito.
+      log: (level: "debug" | "info" | "success" | "warn" | "error", message: string) => {
+        if (level === "debug") return;
+        deps.logger[level === "success" ? "info" : level]({}, message);
+      },
+    },
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12 },
     disabledPaths: [
       "/admin/create-user",
@@ -101,6 +123,21 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
       "/reset-password",
       "/forget-password/email-otp",
       "/email-otp/check-verification-otp",
+      // Plugin emailOTP: redefinir senha, verificar e trocar e-mail por código (cria conta de senha
+      // para quem não tem e dá tomada de conta). Só o código de entrada fica ligado.
+      "/email-otp/request-password-reset",
+      "/email-otp/reset-password",
+      "/email-otp/verify-email",
+      "/email-otp/change-email",
+      "/email-otp/request-email-change",
+      // Plugin admin: papel e dados de conta só pela linha de comando e por código nosso.
+      "/admin/update-user",
+      "/admin/list-users",
+      "/admin/get-user",
+      "/admin/list-user-sessions",
+      "/admin/revoke-user-session",
+      "/admin/revoke-user-sessions",
+      "/admin/has-permission",
     ],
     user: {
       additionalFields: {
@@ -161,12 +198,33 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
       captcha({
         provider: "cloudflare-turnstile",
         secretKey: deps.turnstile.secretKey,
-        endpoints: ["/email-otp/send-verification-otp", "/sign-in/email"],
+        endpoints: [...CAPTCHA_PATHS],
         ...(deps.turnstile.verifyUrl ? { siteVerifyURLOverride: deps.turnstile.verifyUrl } : {}),
         // Token emitido para outro site ou outra ação não vale aqui.
         allowedHostnames: [appHost],
         expectedAction: "login",
       }),
+      // Vem DEPOIS do captcha (os hooks rodam na ordem dos plugins): o limite por e-mail/conta só
+      // conta quem passou nele, para um anônimo não travar o login de outra pessoa.
+      {
+        id: "identity-limit",
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => (CAPTCHA_PATHS as readonly string[]).includes(ctx.path ?? ""),
+              handler: createAuthMiddleware(async (ctx) => {
+                const { email } = (ctx.body ?? {}) as { email?: unknown };
+                if (typeof email !== "string") return;
+                try {
+                  await deps.limitIdentity(ctx.path, email);
+                } catch (error) {
+                  toApiError(error);
+                }
+              }),
+            },
+          ],
+        },
+      },
       emailOTP({
         otpLength: 6,
         expiresIn: deps.otpExpiresIn ?? 600,

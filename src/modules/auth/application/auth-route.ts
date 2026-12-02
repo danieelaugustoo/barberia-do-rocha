@@ -4,7 +4,7 @@ import { problemFor } from "@/shared/http/problem";
 import { readJsonBody } from "@/shared/http/request-body";
 import type { AppLogger } from "@/shared/logger";
 import type { RateLimiter } from "@/shared/ratelimit";
-import { authPolicyFor } from "../domain/auth-policies";
+import { authPolicyFor, isAllowedAuthPath, isCaptchaGuarded } from "../domain/auth-policies";
 
 const MAX_EMAIL_LENGTH = 254;
 
@@ -50,6 +50,8 @@ export function createAuthRouteHandler(deps: AuthRouteDeps) {
   return async function handleAuthRequest(req: Request): Promise<Response> {
     const requestId = deps.newRequestId();
     const url = new URL(req.url);
+    // Lista de caminhos permitidos: o que não está nela nunca chega ao Better Auth.
+    if (!isAllowedAuthPath(url.pathname)) return problem("NOT_FOUND", requestId);
     const { policy, ids } = authPolicyFor(req.method, url.pathname);
     const ip = clientIp(req.headers);
     try {
@@ -58,11 +60,17 @@ export function createAuthRouteHandler(deps: AuthRouteDeps) {
         email = await emailFromBody(req);
         if (email === null) return problem("VALIDATION_FAILED", requestId);
       }
-      const checks = [
-        deps.limiter.check(policy, { email, account: email, ip }),
-        ...(policy === "global" ? [] : [deps.limiter.check("global", { ip })]),
+      // Global primeiro e, ao primeiro "não", para: quem já foi barrado não gasta o balde de ninguém.
+      // Nos caminhos com captcha só o limite de IP vale aqui; o por e-mail/conta vem depois do captcha.
+      const scope = isCaptchaGuarded(url.pathname) ? "ip" : "all";
+      const decisions = [
+        () => deps.limiter.check("global", { ip }),
+        ...(policy === "global"
+          ? []
+          : [() => deps.limiter.check(policy, { email, account: email, ip }, scope)]),
       ];
-      for (const decision of await Promise.all(checks)) {
+      for (const run of decisions) {
+        const decision = await run();
         if (decision.allowed) continue;
         if (decision.reason === "UNAVAILABLE") return problem("SERVICE_UNAVAILABLE", requestId);
         return problem(

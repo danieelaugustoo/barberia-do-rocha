@@ -28,22 +28,31 @@ export class RateLimiter {
     },
   ) {}
 
-  async check(policy: PolicyName, ids: Ids): Promise<Decision> {
+  /**
+   * Avalia as regras da política: as de IP primeiro e, ao primeiro "não", para (as seguintes não
+   * gastam balde: quem já foi barrado pelo próprio IP não consome o limite de outra pessoa).
+   * `scope` "ip" avalia só as de IP; "identity" só as de e-mail/conta/usuário; "all" (padrão) todas.
+   */
+  async check(
+    policy: PolicyName,
+    ids: Ids,
+    scope: "all" | "ip" | "identity" = "all",
+  ): Promise<Decision> {
     const cfg = POLICIES[policy];
     try {
       const nowSec = Math.floor(this.deps.clock.now().getTime() / 1000);
-      let worst = 0;
-      for (const rule of cfg.rules) {
+      const rules = cfg.rules
+        .filter((r) => scope === "all" || (scope === "ip") === (r.by === "ip"))
+        .sort((a, b) => Number(b.by === "ip") - Number(a.by === "ip"));
+      for (const rule of rules) {
         const raw = rule.by === "ip" ? (ids.ip ?? "sem-ip") : ids[rule.by];
         if (raw === undefined || raw === null)
           throw new Error(`rate limit: id ausente (${rule.by})`);
         const h = hmacHex(this.deps.hmacSecret, `${rule.by}:${canonical(rule.by, raw)}`);
         const wait = await this.checkRule(policy, rule, h, nowSec);
-        if (wait !== null) worst = Math.max(worst, wait);
+        if (wait !== null) return { allowed: false, reason: "LIMITED", retryAfterSeconds: wait };
       }
-      return worst > 0
-        ? { allowed: false, reason: "LIMITED", retryAfterSeconds: worst }
-        : { allowed: true };
+      return { allowed: true };
     } catch (error) {
       this.deps.onError?.(error, policy);
       return cfg.failClosed ? { allowed: false, reason: "UNAVAILABLE" } : { allowed: true };

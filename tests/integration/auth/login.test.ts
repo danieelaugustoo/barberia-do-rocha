@@ -106,6 +106,13 @@ describe("login por código de e-mail (05, 5.2)", () => {
     "/reset-password",
     "/email-otp/check-verification-otp",
     "/admin/ban-user",
+    "/admin/update-user",
+    "/email-otp/request-password-reset",
+    "/email-otp/reset-password",
+    "/email-otp/verify-email",
+    "/email-otp/change-email",
+    "/email-otp/request-email-change",
+    "/coisa/nova",
   ])("caminho desligado %s responde 404", async (path) => {
     expect((await kit.post(path, {}, { ip: IP })).status).toBe(404);
   });
