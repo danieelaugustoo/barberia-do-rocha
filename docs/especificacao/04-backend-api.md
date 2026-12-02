@@ -125,12 +125,15 @@ Catálogo de códigos (único lugar onde os textos ficam; a interface usa o `cod
 | Código | HTTP | Mensagem ao usuário |
 |---|---|---|
 | `VALIDATION_FAILED` | 400 | Por campo, em pt-BR |
+| `PAYLOAD_TOO_LARGE` | 413 | "O pedido é grande demais." (corpo acima de 16 KB) |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | "Formato de pedido não aceito." (corpo que não é JSON) |
 | `UNAUTHENTICATED` | 401 | "Sua sessão expirou. Entre de novo." |
 | `FORBIDDEN` | 403 | "Você não tem acesso a isso." |
 | `CSRF_REJECTED` | 403 | "Não foi possível confirmar a origem do pedido. Recarregue a página." |
 | `ACCOUNT_BLOCKED` | 403 | "Sua conta está bloqueada. Fale com a barbearia." |
 | `PROFILE_INCOMPLETE` | 403 | Redireciona para o cadastro |
 | `STEP_UP_REQUIRED` | 403 | Abre a reautenticação |
+| `ENROLLMENT_REQUIRED` | 403 | "Conclua a configuração de segurança da sua conta para continuar." (funcionário sem senha trocada, TOTP e passkey) |
 | `NOT_FOUND` | 404 | "Não encontramos isso." |
 | `SLOT_TAKEN` | 409 | "Esse horário acabou de ser reservado. Escolha outro." |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Erro de programação (logar como erro) |
@@ -145,6 +148,7 @@ Catálogo de códigos (único lugar onde os textos ficam; a interface usa o `cod
 | `PLAN_NOT_ALLOWED_IN_PERIOD` | 422 | "O plano mensalista não vale em {mês}." |
 | `RATE_LIMITED` | 429 | "Muitas tentativas. Tente de novo em {tempo}." |
 | `INTERNAL` | 500 | "Algo deu errado do nosso lado. Tente de novo em instantes." |
+| `SERVICE_UNAVAILABLE` | 503 | "Serviço temporariamente indisponível. Tente de novo em instantes." (limitador fora do ar nas rotas de login) |
 
 ## 4.4 Idempotência
 
