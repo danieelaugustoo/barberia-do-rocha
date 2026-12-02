@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authPolicyFor, isAllowedAuthPath } from "@/modules/auth";
+import { authPolicyFor, CAPTCHA_PATHS, isAllowedAuthPath, isCaptchaGuarded } from "@/modules/auth";
 
 describe("authPolicyFor (todo caminho tem política)", () => {
   it.each([
@@ -91,5 +91,21 @@ describe("isAllowedAuthPath (lista de caminhos permitidos; o resto é 404)", () 
     "/GET-SESSION",
   ])("variação de caminho %s não passa", (path) => {
     expect(isAllowedAuthPath(path)).toBe(false);
+  });
+});
+
+describe("isCaptchaGuarded (limite por e-mail/conta só conta depois do captcha)", () => {
+  it.each(CAPTCHA_PATHS)("%s tem captcha", (path) => {
+    expect(isCaptchaGuarded(path)).toBe(true);
+    expect(isCaptchaGuarded(`/api/auth${path}`)).toBe(true);
+  });
+
+  it.each(["/sign-in/email-otp", "/two-factor/verify-totp", "/sign-out", "/get-session", ""])(
+    "%s não tem captcha (o limite inteiro vale antes do Better Auth)",
+    (path) => expect(isCaptchaGuarded(path)).toBe(false),
+  );
+
+  it("toda rota com captcha também está na lista de caminhos permitidos", () => {
+    for (const path of CAPTCHA_PATHS) expect(isAllowedAuthPath(path)).toBe(true);
   });
 });
