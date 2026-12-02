@@ -1,0 +1,44 @@
+export type PolicyName =
+  | "otp-request"
+  | "otp-verify"
+  | "admin-login"
+  | "booking"
+  | "profile"
+  | "sensitive"
+  | "read"
+  | "global";
+
+export type PolicyRule = {
+  by: "email" | "ip" | "user" | "account";
+  limit: number;
+  windowSeconds: number;
+  progressive: boolean;
+};
+
+const HOUR = 3600;
+const rule = (
+  by: PolicyRule["by"],
+  limit: number,
+  windowSeconds: number,
+  progressive = false,
+): PolicyRule => ({
+  by,
+  limit,
+  windowSeconds,
+  progressive,
+});
+
+/** Tabela de 05 (5.5). Login falha fechado: sem Redis, recusa em vez de liberar tentativas. */
+export const POLICIES: Record<PolicyName, { failClosed: boolean; rules: PolicyRule[] }> = {
+  "otp-request": { failClosed: true, rules: [rule("email", 3, 900), rule("ip", 10, HOUR)] },
+  "otp-verify": { failClosed: true, rules: [rule("email", 10, HOUR), rule("ip", 30, HOUR)] },
+  "admin-login": {
+    failClosed: true,
+    rules: [rule("account", 5, 900, true), rule("ip", 5, 900, true)],
+  },
+  booking: { failClosed: false, rules: [rule("user", 10, HOUR)] },
+  profile: { failClosed: false, rules: [rule("user", 10, HOUR)] },
+  sensitive: { failClosed: false, rules: [rule("user", 3, 86400)] },
+  read: { failClosed: false, rules: [rule("user", 120, 60)] },
+  global: { failClosed: false, rules: [rule("ip", 100, 60)] },
+};

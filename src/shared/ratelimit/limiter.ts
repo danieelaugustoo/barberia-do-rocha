@@ -1,0 +1,104 @@
+import { hmacHex } from "../http/hmac";
+import { toLocalDate, type Clock } from "../time";
+import { lockSeconds, secondsUntilAllowed, slidingCount } from "./algorithm";
+import { POLICIES, type PolicyName, type PolicyRule } from "./policies";
+import type { RedisLike } from "./redis-like";
+
+export type Decision =
+  | { allowed: true }
+  | { allowed: false; reason: "LIMITED"; retryAfterSeconds: number }
+  | { allowed: false; reason: "UNAVAILABLE" };
+
+type Ids = Partial<Record<PolicyRule["by"], string | null>>;
+
+// Mesma pessoa, mesmo balde (NFKC, minúsculas, sem espaços). Cópia consciente de normalizeEmail:
+// shared não importa de @/modules.
+const canonical = (by: PolicyRule["by"], value: string) =>
+  by === "email" || by === "account" ? value.normalize("NFKC").toLowerCase().trim() : value;
+
+const DAY = 86_400;
+
+export class RateLimiter {
+  constructor(
+    private deps: {
+      redis: RedisLike;
+      clock: Clock;
+      hmacSecret: string;
+      onError?: (error: unknown, policy: PolicyName) => void;
+    },
+  ) {}
+
+  async check(policy: PolicyName, ids: Ids): Promise<Decision> {
+    const cfg = POLICIES[policy];
+    try {
+      const nowSec = Math.floor(this.deps.clock.now().getTime() / 1000);
+      let worst = 0;
+      for (const rule of cfg.rules) {
+        const raw = rule.by === "ip" ? (ids.ip ?? "sem-ip") : ids[rule.by];
+        if (raw === undefined || raw === null)
+          throw new Error(`rate limit: id ausente (${rule.by})`);
+        const h = hmacHex(this.deps.hmacSecret, `${rule.by}:${canonical(rule.by, raw)}`);
+        const wait = await this.checkRule(policy, rule, h, nowSec);
+        if (wait !== null) worst = Math.max(worst, wait);
+      }
+      return worst > 0
+        ? { allowed: false, reason: "LIMITED", retryAfterSeconds: worst }
+        : { allowed: true };
+    } catch (error) {
+      this.deps.onError?.(error, policy);
+      return cfg.failClosed ? { allowed: false, reason: "UNAVAILABLE" } : { allowed: true };
+    }
+  }
+
+  /** Segundos até poder tentar de novo, ou null se a tentativa passa. */
+  private async checkRule(
+    policy: PolicyName,
+    rule: PolicyRule,
+    h: string,
+    nowSec: number,
+  ): Promise<number | null> {
+    const { redis } = this.deps;
+    const w = rule.windowSeconds;
+    const windowIndex = Math.floor(nowSec / w);
+    const elapsed = nowSec - windowIndex * w;
+    const base = `rl:${policy}:${rule.by}:${h}`;
+    const lockKey = `rl:lock:${policy}:${rule.by}:${h}`;
+
+    if (rule.progressive) {
+      const locked = await redis.ttl(lockKey);
+      if (locked > 0) return locked;
+    }
+
+    const currentKey = `${base}:${windowIndex}`;
+    const current = await redis.incr(currentKey);
+    if (current === 1) await redis.expire(currentKey, 2 * w);
+    const previous = (await redis.get(`${base}:${windowIndex - 1}`)) ?? 0;
+
+    const count = slidingCount({ current, previous, elapsedSeconds: elapsed, windowSeconds: w });
+    if (count <= rule.limit) return null;
+
+    let wait = secondsUntilAllowed({
+      current,
+      previous,
+      elapsedSeconds: elapsed,
+      windowSeconds: w,
+      limit: rule.limit,
+    });
+    if (rule.progressive) {
+      const strikeKey = `rl:strike:${policy}:${rule.by}:${h}`;
+      const strikes = await redis.incr(strikeKey);
+      if (strikes === 1) await redis.expire(strikeKey, DAY);
+      wait = Math.max(wait, lockSeconds(strikes));
+      await redis.set(lockKey, 1, { ex: wait });
+    }
+    return wait;
+  }
+
+  /** Teto diário (ex.: códigos de login) pelo dia LOCAL de São Paulo. */
+  async consumeDaily(name: string, cap: number): Promise<{ allowed: boolean; used: number }> {
+    const key = `cap:${name}:${toLocalDate(this.deps.clock.now())}`;
+    const used = await this.deps.redis.incr(key);
+    if (used === 1) await this.deps.redis.expire(key, 36 * 3600);
+    return { allowed: used <= cap, used };
+  }
+}
