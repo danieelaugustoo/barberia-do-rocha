@@ -63,7 +63,11 @@ describe("parseEnv em produção (fase 2)", () => {
   });
 
   it("recusa produção sem os segredos de autenticação, citando só os nomes", () => {
-    const { IP_HASH_SECRET: _ip, UPSTASH_REDIS_REST_TOKEN: _tk, ...rest } = PROD;
+    const rest = Object.fromEntries(
+      Object.entries(PROD).filter(
+        ([k]) => k !== "IP_HASH_SECRET" && k !== "UPSTASH_REDIS_REST_TOKEN",
+      ),
+    );
     const msg = messageOf(rest);
     expect(msg).toMatch(/IP_HASH_SECRET/);
     expect(msg).toMatch(/UPSTASH_REDIS_REST_TOKEN/);

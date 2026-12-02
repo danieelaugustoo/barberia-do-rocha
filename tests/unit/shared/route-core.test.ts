@@ -59,7 +59,8 @@ const req = (
     },
     body: init.body,
   });
-const json = async (res: Response) => res.json() as Promise<Record<string, any>>;
+type Problem = { code: string; detail: string; errors: { field: string; message: string }[] };
+const json = async (res: Response) => res.json() as Promise<Problem>;
 const BodySchema = z.strictObject({ name: z.string().min(2), age: z.number().optional() });
 
 describe("1 e 2: origem (CSRF) antes de qualquer outra coisa", () => {
@@ -268,26 +269,26 @@ describe("7: validação (Zod estrito)", () => {
     );
     const body = await json(bad);
     expect(body.errors[0]).toMatchObject({ field: "name" });
-    expect(body.errors[0].message).not.toMatch(/Invalid|Too small/);
+    expect(body.errors[0]?.message).not.toMatch(/Invalid|Too small/);
     const badQuery = await route(
       req({
         body: JSON.stringify({ name: "Ana" }),
         url: "https://app.example.com/api/v1/x?page=0",
       }),
     );
-    expect((await json(badQuery)).errors[0].field).toBe("page");
+    expect((await json(badQuery)).errors[0]?.field).toBe("page");
   });
 
   it("entrada válida chega tipada ao handler com requestId e IP", async () => {
     const { withRoute } = setup();
-    let got: any;
+    let got: { body: unknown; ctx: { requestId: string; ip: string | null } } | undefined;
     const res = await withRoute({ route: "/r", auth: "client", body: BodySchema }, async (a) => {
       got = a;
       return { ok: true };
     })(req({ body: JSON.stringify({ name: "Ana" }) }));
     expect(res.status).toBe(200);
-    expect(got.body).toEqual({ name: "Ana" });
-    expect(got.ctx).toMatchObject({ requestId: "req-1", ip: IP });
+    expect(got?.body).toEqual({ name: "Ana" });
+    expect(got?.ctx).toMatchObject({ requestId: "req-1", ip: IP });
   });
 });
 
