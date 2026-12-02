@@ -33,12 +33,25 @@ Não implemente criptografia, hash de senha, geração de código ou gestão de 
 - **Reautenticação (step-up)** para ações sensíveis: alterar preços, excluir cliente, mudar 2FA, criar outro admin.
 - **E-mail de alerta** ao admin a cada login em dispositivo novo e a cada mudança de senha, passkey ou 2FA.
 - Tela de sessões ativas, com botão "encerrar todas".
+- **Senha provisória e inscrição obrigatória (implementado na fase 2):**
+  - `pnpm admin:create` gera uma senha provisória de 24 caracteres (base62, aleatória do sistema), mostra **uma única vez** e grava só o hash do Better Auth; a conta nasce com `must_change_password`. A CLI recusa `--role CLIENT`, banco que não é local e `NODE_ENV=production` sem `ALLOW_STAFF_CREATE`, e registra `staff.created` na auditoria (sem senha e sem e-mail).
+  - Funcionário só é considerado **inscrito** com a senha provisória trocada, TOTP ativado e ao menos uma passkey. Antes disso, só `/admin/seguranca` (e as rotas de inscrição) funcionam: `/admin/*` redireciona para lá e a API de funcionário responde 403 `ENROLLMENT_REQUIRED`.
+  - A inscrição é checada **a cada requisição** (`requireSession`), não só no login.
+  - `trustDevice` do 2FA (confiar no navegador por 30 dias) fica **neutralizado** (validade de 1 s): contradiz a sessão de 8 h.
+  - Mudança de senha encerra as outras sessões; os códigos de recuperação (10) aparecem uma vez, valem uma vez e ficam com hash.
+  - O app **não** gera QR code (exigiria dependência nova): mostra a chave de configuração e o link `otpauth://`.
 
 ## 5.4 Sessões
 - Sessões **guardadas no banco**, revogáveis a qualquer momento. Logout invalida a sessão no servidor, não só no navegador.
 - Cookie com prefixo `__Host-`, `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/`.
 - O token da sessão é trocado no login e em qualquer mudança de privilégio (proteção contra session fixation).
-- Cliente: sessão de 30 dias, renovada com o uso.
+- **Política de sessão (implementada na fase 2, `requireSession`):**
+  - cliente: 30 dias, renovada com o uso (deslize), **sem teto absoluto**;
+  - admin e barbeiro: **30 min de inatividade** e **8 h no total** (`max_expires_at`), mesmo com uso contínuo;
+  - o status (`ACTIVE`/`BLOCKED`/`ANONYMIZED`), o papel e a inscrição são relidos do banco **a cada requisição**: conta bloqueada perde o acesso na chamada seguinte;
+  - sessão "recente" (criada há menos de 10 min) vale para ações sensíveis; se vencida, 403 `STEP_UP_REQUIRED` e a tela pede para confirmar a identidade (senha + código do app, ou passkey);
+  - o deslize do Better Auth fica desligado (`disableSessionRefresh`): quem estende a sessão é a nossa camada, por papel.
+- **Cookies:** o prefixo `__Host-` (com `Secure`, `Path=/` e sem `Domain`) só é ligado **em produção** (HTTPS); em `http://localhost` o prefixo quebraria o login. Confirmar no deploy real (10.10).
 
 ## 5.5 Força bruta e rate limiting
 Contadores no **Upstash Redis**, nunca em memória: funções serverless não compartilham memória entre si.
@@ -49,7 +62,8 @@ Políticas nomeadas, usadas pelo `withRoute({ rateLimit })` de `04-backend-api.m
 |---|---|---|---|
 | `otp-request` | Pedir código de login | 3 a cada 15 min / 10 por hora | por e-mail / por IP |
 | `otp-verify` | Verificar código | 5 erros por código; 10 por hora; 30 por hora | por código / por e-mail / por IP |
-| `admin-login` | Login admin (senha, TOTP, passkey) | 5 a cada 15 min, com espera progressiva | por conta e por IP |
+| `admin-login` | Login admin por senha | 5 a cada 15 min, com espera progressiva | por conta e por IP |
+| `admin-second-factor` | TOTP, código de recuperação e passkey do admin | 10 a cada 15 min, com espera progressiva | por IP (não há e-mail no corpo; a trava por conta é do Better Auth) |
 | `booking` | Criar, cancelar, encaixe | 10 por hora | por usuário |
 | `profile` | Completar e editar perfil | 10 por hora | por usuário |
 | `sensitive` | Exportar dados, excluir conta | 3 por dia | por usuário |
@@ -61,6 +75,11 @@ Se o Upstash ficar fora do ar: as políticas de **login** (`otp-*`, `admin-login
 - **Espera progressiva** (backoff exponencial), nunca bloqueio permanente da conta. Bloqueio permanente deixaria um atacante trancar um cliente de propósito.
 - Resposta **429** com `Retry-After` e mensagem amigável em pt-BR.
 - **Teto global diário de códigos de login** abaixo da cota do Resend (padrão de 40 dos 100 e-mails/dia do plano grátis, configurável em `otp_daily_cap`; ver `08-notificacoes.md` 8.4), com alerta ao admin. Sem isso, um atacante esgota a cota e ninguém mais consegue logar nem receber confirmação. Reserve parte da cota para confirmações de agendamento.
+- **Ordem e custo (fase 2):**
+  - o limite **global** e o de **IP** vêm primeiro e param ao negar: quem já foi barrado não gasta o balde de ninguém;
+  - o balde por **e-mail/conta** só conta depois que o **captcha** passou (plugin `identity-limit`, depois do captcha): um anônimo sem token não trava o login de outra pessoa;
+  - `otp-verify` (sem captcha) ainda conta por e-mail: um anônimo consegue esgotar as 10 tentativas por hora de um e-mail. **Decisão pendente do dono:** trocar a chave para e-mail+IP (o atacante só trava a si mesmo; as 5 tentativas por código e os 3 códigos por 15 min continuam limitando o chute);
+  - o teto diário de códigos é checado antes do captcha e do envio (resposta 429 honesta), e consumido só quando o e-mail realmente sai.
 - IP do cliente: só pelo header confiável da plataforma (na Netlify, `x-nf-client-connection-ip`; confirme na documentação). Nunca use o `X-Forwarded-For` cru, que o atacante pode forjar.
 
 ## 5.6 Modelo de ameaças
@@ -191,6 +210,7 @@ Cada linha desta matriz vira um teste de autorização (5.13).
   - sessão depois do logout não funciona;
   - a resposta de "pedir código" é idêntica para e-mail cadastrado e não cadastrado;
   - os headers de segurança estão presentes.
+- **Cobertura automatizada (fase 2):** `tests/integration/security/matrix.test.ts` testa a matriz de permissões de 5.7 contra o `requireSession` e **falha se algum item desta lista perder o teste nomeado** (`it("5.13: …")`) que o cobre. O checklist ASVS fica em `docs/seguranca/asvs-checklist.md`.
 - **OWASP ZAP baseline scan** contra o deploy preview, no CI.
 - **Antes do lançamento:**
   - Mozilla Observatory nota A ou mais;

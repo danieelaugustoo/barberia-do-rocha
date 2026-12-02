@@ -104,7 +104,9 @@ Gatilhos para subir de plano: e-mails acima de 70/dia de forma consistente (Rese
 - [ ] Todas as decisões em aberto respondidas e refletidas na especificação.
 - [ ] Domínio, DNS, HTTPS, HSTS; SSL Labs A+; Mozilla Observatory A ou mais.
 - [ ] SPF, DKIM e DMARC válidos; e-mails chegando na caixa de entrada.
-- [ ] Variáveis de produção conferidas; nenhuma chave de teste em produção.
+- [ ] Variáveis de produção conferidas; nenhuma chave de teste em produção (`TURNSTILE_VERIFY_URL`, `TEST_SKIP_PWNED_CHECK`, `EMAIL_DRIVER` diferente de `resend` e a chave `stub` do Turnstile são recusados pelo app em produção).
+- [ ] **Verificar no deploy real (a documentação oficial da Netlify não os descreve):** (1) o header `x-nf-client-connection-ip` chega à função e não pode ser forjado pelo cliente; sem ele todos caem num balde de limite compartilhado; (2) os cookies `__Host-` funcionam (Secure, `Path=/`, sem `Domain`); (3) o Turnstile real (script, ação `login`, hostname); (4) o papel `app_migrator` no Neon e `sslmode=verify-full`; (5) a checagem de senha vazada (HIBP) alcança a internet.
+- [ ] Criação de funcionário em produção: `ALLOW_STAFF_CREATE` definida só na hora de rodar `pnpm admin:create` e removida depois.
 - [ ] Admins (André e desenvolvedor) criados pela linha de comando, com passkey (o André com uma segunda passkey de reserva) e TOTP; códigos de recuperação impressos e entregues ao André.
 - [ ] Seed `base` aplicado (preços e configurações conferidos com o André).
 - [ ] Calendário do ano conferido pelo André; primeira semana aberta por ele no painel.
