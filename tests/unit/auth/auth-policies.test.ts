@@ -9,6 +9,12 @@ describe("authPolicyFor (todo caminho tem política)", () => {
     ["POST", "/two-factor/verify-totp", "admin-second-factor", ["ip"]],
     ["POST", "/two-factor/verify-backup-code", "admin-second-factor", ["ip"]],
     ["POST", "/passkey/verify-authentication", "admin-second-factor", ["ip"]],
+    // Endpoints que conferem a senha: com sessão roubada seriam um oráculo de senha sem limite.
+    ["POST", "/change-password", "admin-second-factor", ["ip"]],
+    ["POST", "/two-factor/enable", "admin-second-factor", ["ip"]],
+    ["POST", "/two-factor/disable", "admin-second-factor", ["ip"]],
+    ["POST", "/two-factor/get-totp-uri", "admin-second-factor", ["ip"]],
+    ["POST", "/two-factor/generate-backup-codes", "admin-second-factor", ["ip"]],
   ] as const)("%s %s → %s", (method, path, policy, ids) => {
     expect(authPolicyFor(method, path)).toEqual({ policy, ids });
   });

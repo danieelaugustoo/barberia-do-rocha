@@ -10,7 +10,7 @@ export type PolicyName =
   | "global";
 
 export type PolicyRule = {
-  by: "email" | "ip" | "user" | "account";
+  by: "email" | "ip" | "user" | "account" | "email-ip";
   limit: number;
   windowSeconds: number;
   progressive: boolean;
@@ -32,7 +32,10 @@ const rule = (
 /** Tabela de 05 (5.5). Login falha fechado: sem Redis, recusa em vez de liberar tentativas. */
 export const POLICIES: Record<PolicyName, { failClosed: boolean; rules: PolicyRule[] }> = {
   "otp-request": { failClosed: true, rules: [rule("email", 3, 900), rule("ip", 10, HOUR)] },
-  "otp-verify": { failClosed: true, rules: [rule("email", 10, HOUR), rule("ip", 30, HOUR)] },
+  // Por e-mail+IP e não só por e-mail: um anônimo (a verificação não tem captcha) não esgota o
+  // balde de um e-mail alheio. A adivinhação segue limitada pelos 5 erros por código e pelos 3 códigos
+  // por 15 min por e-mail.
+  "otp-verify": { failClosed: true, rules: [rule("email-ip", 10, HOUR), rule("ip", 30, HOUR)] },
   "admin-login": {
     failClosed: true,
     rules: [rule("account", 5, 900, true), rule("ip", 5, 900, true)],

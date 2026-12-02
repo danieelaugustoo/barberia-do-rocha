@@ -108,3 +108,34 @@ describe("parseEnv em produção (fase 2)", () => {
     expect(env.IP_HASH_SECRET).toBeUndefined();
   });
 });
+
+describe("parseEnv: produção é detectada por vários sinais (NODE_ENV tem padrão development)", () => {
+  const BASE = { DATABASE_URL: "postgres://u:p@localhost:54329/db" };
+  const TEST_ONLY = [
+    { TURNSTILE_VERIFY_URL: "http://127.0.0.1:9/verify" },
+    { TEST_SKIP_PWNED_CHECK: "1" },
+    { EMAIL_DRIVER: "file", EMAIL_OUTBOX_FILE: "/tmp/x" },
+  ];
+
+  it.each([
+    ["NETLIFY", { NETLIFY: "true" }],
+    ["CONTEXT=production", { CONTEXT: "production" }],
+    ["AWS_LAMBDA_FUNCTION_NAME", { AWS_LAMBDA_FUNCTION_NAME: "fn" }],
+    ["NODE_ENV=production", { NODE_ENV: "production" }],
+  ])(
+    "com %s e sem NODE_ENV, os desvios de teste e a falta de configuração são recusados",
+    (_n, signal) => {
+      expect(() => parseEnv({ ...BASE, ...signal })).toThrow(/obrigatória|EMAIL_DRIVER/);
+      for (const extra of TEST_ONLY)
+        expect(() => parseEnv({ ...BASE, ...signal, ...extra })).toThrow();
+    },
+  );
+
+  it("sem nenhum sinal de produção, desenvolvimento segue livre", () => {
+    expect(() => parseEnv({ ...BASE, TEST_SKIP_PWNED_CHECK: "1" })).not.toThrow();
+  });
+
+  it("CONTEXT=dev (netlify dev) não conta como produção", () => {
+    expect(() => parseEnv({ ...BASE, CONTEXT: "dev" })).not.toThrow();
+  });
+});

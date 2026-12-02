@@ -19,7 +19,7 @@ import { createSessionRepo } from "@/modules/auth/infra/session-repo";
 import { db } from "@/shared/db/client";
 import { settings } from "@/shared/db/schema";
 import { createEmailSender } from "@/shared/email";
-import { env } from "@/shared/env";
+import { env, isProductionLike } from "@/shared/env";
 import { createRouteFactory } from "@/shared/http/route-core";
 import { createLogger } from "@/shared/logger";
 import { MemoryRedis, RateLimiter, UpstashRedisAdapter, type RedisLike } from "@/shared/ratelimit";
@@ -30,7 +30,7 @@ import { systemClock } from "@/shared/time/clock";
  * (o `next build` importa as rotas sem as variáveis de produção).
  */
 function build() {
-  const production = env.NODE_ENV === "production";
+  const production = isProductionLike(env);
   const logger = createLogger();
   const clock = systemClock;
 

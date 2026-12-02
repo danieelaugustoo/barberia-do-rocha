@@ -46,6 +46,7 @@ function PasswordStep({ onDone }: { onDone: () => void }) {
       if (res.ok) return onDone();
       if (res.status === 429) setError(copy.rateLimited);
       else if (res.data.code === "PASSWORD_COMPROMISED") setError(copy.passwordCompromised);
+      else if (res.data.code === "PASSWORD_UNCHANGED") setError(copy.passwordUnchanged);
       else if (res.data.code === "INVALID_PASSWORD") setError(copy.passwordWrong);
       else setError(copy.generic);
     } catch {

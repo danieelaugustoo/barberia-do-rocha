@@ -213,6 +213,21 @@ const CHECKLIST: { item: string; file: string; title: string }[] = [
     title: "caminho desligado %s responde 404",
   },
   {
+    item: "funcionário não entra pelo código de e-mail (sem 2FA)",
+    file: "tests/integration/auth/review-fixes.test.ts",
+    title: "C1: funcionário não entra pelo código de e-mail",
+  },
+  {
+    item: "anônimo não tranca a verificação do código de outra pessoa",
+    file: "tests/integration/auth/review-fixes.test.ts",
+    title: "I1: anônimo não tranca a verificação do código de outra pessoa",
+  },
+  {
+    item: "senha sozinha não renova o frescor nem o teto de 8 h",
+    file: "tests/integration/auth/review-fixes.test.ts",
+    title: "I2: sessão fresca e teto de 8 h não se renovam só com a senha",
+  },
+  {
     item: "auditoria é append-only para o papel da aplicação",
     file: "tests/integration/audit/record-audit.test.ts",
     title: "app_runtime consegue gravar pela função e continua sem UPDATE/DELETE",

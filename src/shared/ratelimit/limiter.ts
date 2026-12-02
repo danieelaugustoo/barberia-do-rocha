@@ -45,10 +45,7 @@ export class RateLimiter {
         .filter((r) => scope === "all" || (scope === "ip") === (r.by === "ip"))
         .sort((a, b) => Number(b.by === "ip") - Number(a.by === "ip"));
       for (const rule of rules) {
-        const raw = rule.by === "ip" ? (ids.ip ?? "sem-ip") : ids[rule.by];
-        if (raw === undefined || raw === null)
-          throw new Error(`rate limit: id ausente (${rule.by})`);
-        const h = hmacHex(this.deps.hmacSecret, `${rule.by}:${canonical(rule.by, raw)}`);
+        const h = hmacHex(this.deps.hmacSecret, `${rule.by}:${this.subject(rule, ids)}`);
         const wait = await this.checkRule(policy, rule, h, nowSec);
         if (wait !== null) return { allowed: false, reason: "LIMITED", retryAfterSeconds: wait };
       }
@@ -57,6 +54,20 @@ export class RateLimiter {
       this.deps.onError?.(error, policy);
       return cfg.failClosed ? { allowed: false, reason: "UNAVAILABLE" } : { allowed: true };
     }
+  }
+
+  /** O que identifica o balde (já canônico): o e-mail e o IP, separados, quando a regra é dos dois. */
+  private subject(rule: PolicyRule, ids: Ids): string {
+    const ip = ids.ip ?? "sem-ip";
+    if (rule.by === "ip") return ip;
+    if (rule.by === "email-ip") {
+      if (ids.email === undefined || ids.email === null)
+        throw new Error("rate limit: id ausente (email)");
+      return `${canonical("email", ids.email)}|${ip}`;
+    }
+    const raw = ids[rule.by];
+    if (raw === undefined || raw === null) throw new Error(`rate limit: id ausente (${rule.by})`);
+    return canonical(rule.by, raw);
   }
 
   /** Segundos até poder tentar de novo, ou null se a tentativa passa. */

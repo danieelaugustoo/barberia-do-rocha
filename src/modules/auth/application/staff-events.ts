@@ -19,7 +19,7 @@ export type StaffEventsDeps = {
 
 export interface StaffEvents {
   /** Sessão criada (login concluído). Só funcionário gera alerta e auditoria. */
-  sessionCreated(i: { userId: string; headers: Headers | undefined }): Promise<void>;
+  sessionCreated(i: { userId: string; headers: Headers | undefined; path?: string }): Promise<void>;
   /** Fim de um endpoint observado do Better Auth (sucesso ou falha). */
   endpointFinished(i: {
     path: string;
@@ -48,10 +48,13 @@ export function createStaffEvents(deps: StaffEventsDeps): StaffEvents {
     );
 
   return {
-    async sessionCreated({ userId, headers }) {
+    async sessionCreated({ userId, headers, path }) {
       try {
         const user = await deps.devices.loadUser(userId);
         if (!user || user.role === "CLIENT") return;
+        // Senha certa de quem tem 2FA: o plugin apaga esta sessão logo depois; o login de verdade
+        // acontece (e é registrado) na verificação do segundo fator.
+        if (path === "/sign-in/email" && user.twoFactorEnabled) return;
         const now = deps.clock.now();
         const device = parseDevice(headers?.get("user-agent") ?? null);
         const sighting = await deps.devices.register({

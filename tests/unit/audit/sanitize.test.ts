@@ -35,6 +35,35 @@ describe("sanitizeForAudit", () => {
     });
   });
 
+  it("também remove chaves de API, privadas, senha curta, frase, assinatura, credencial e IP puro", () => {
+    const out = sanitizeForAudit({
+      apiKey: "a",
+      api_key: "a",
+      privateKey: "p",
+      pwd: "x",
+      passphrase: "x",
+      signature: "s",
+      credentialID: "c",
+      ip: "203.0.113.9",
+      ipAddress: "203.0.113.9",
+      zip: "01001-000", // "zip" não é "ip": fica
+      description: "ok",
+    });
+    expect(out).toEqual({
+      apiKey: REMOVED,
+      api_key: REMOVED,
+      privateKey: REMOVED,
+      pwd: REMOVED,
+      passphrase: REMOVED,
+      signature: REMOVED,
+      credentialID: REMOVED,
+      ip: REMOVED,
+      ipAddress: REMOVED,
+      zip: "01001-000",
+      description: "ok",
+    });
+  });
+
   it("percorre arrays e mantém o resto", () => {
     expect(sanitizeForAudit([{ otp: "1", a: 1 }, "texto", 3, null, true])).toEqual([
       { otp: REMOVED, a: 1 },

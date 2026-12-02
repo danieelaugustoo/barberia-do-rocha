@@ -23,6 +23,7 @@ Não implemente criptografia, hash de senha, geração de código ou gestão de 
 ## 5.3 Admin (barreira máxima)
 - **Admins: o André Rocha e o desenvolvedor.** Contas admin são criadas **só pela linha de comando** (`pnpm admin:create`). Nunca por cadastro público, e o papel nunca vem do navegador.
 - **Barbeiro funcionário:** convidado pelo admin no painel (com step-up). No primeiro acesso, cadastra passkey e TOTP, com as mesmas exigências do admin (sessão, alertas, recuperação), porque também vê dados de clientes.
+- **Funcionário nunca entra pelo código de e-mail** (sem senha, TOTP nem passkey): o código não é enviado para e-mail de funcionário (a resposta ao navegador é idêntica à de qualquer e-mail) e, mesmo com um código válido na mão, a sessão de funcionário não nasce por esse caminho.
 - Método principal: **passkey** (WebAuthn: digital ou Face ID do celular, imune a phishing).
 - Método reserva: senha + **TOTP obrigatório** (app autenticador), mais códigos de recuperação de uso único guardados com hash.
 - Senha:
@@ -51,6 +52,9 @@ Não implemente criptografia, hash de senha, geração de código ou gestão de 
   - o status (`ACTIVE`/`BLOCKED`/`ANONYMIZED`), o papel e a inscrição são relidos do banco **a cada requisição**: conta bloqueada perde o acesso na chamada seguinte;
   - sessão "recente" (criada há menos de 10 min) vale para ações sensíveis; se vencida, 403 `STEP_UP_REQUIRED` e a tela pede para confirmar a identidade (senha + código do app, ou passkey);
   - o deslize do Better Auth fica desligado (`disableSessionRefresh`): quem estende a sessão é a nossa camada, por papel.
+- **Sessão sem IP e sem User-Agent no banco** (minimização, 5.9): o Better Auth não os grava; o alerta de dispositivo novo lê o cabeçalho na hora e guarda só o HMAC de navegador+sistema. A sessão que **substitui** outra (troca de senha, ativar 2FA) herda o início e o teto da antiga: a senha sozinha não renova o frescor (step-up) nem as 8 h. Trocar a senha pela mesma senha é recusado.
+- **Detecção de produção:** `NODE_ENV=production`, `NETLIFY`, `AWS_LAMBDA_FUNCTION_NAME` ou `CONTEXT` de produção/preview ligam o regime estrito (nada de desvio de teste, tudo obrigatório): `NODE_ENV` sozinho tem padrão `development` e falharia aberto. Conferir no deploy qual desses sinais a Netlify define no runtime.
+- **Limitações conhecidas (aceitas):** a identificação do dispositivo (navegador+sistema) vem de um cabeçalho que o cliente controla, então quem tem a credencial e usa o mesmo navegador/sistema não dispara o alerta; os códigos de recuperação ficam **cifrados** (`BETTER_AUTH_SECRET`), não em hash, porque o Better Auth só oferece formas reversíveis.
 - **Cookies:** o prefixo `__Host-` (com `Secure`, `Path=/` e sem `Domain`) só é ligado **em produção** (HTTPS); em `http://localhost` o prefixo quebraria o login. Confirmar no deploy real (10.10).
 
 ## 5.5 Força bruta e rate limiting
@@ -78,7 +82,7 @@ Se o Upstash ficar fora do ar: as políticas de **login** (`otp-*`, `admin-login
 - **Ordem e custo (fase 2):**
   - o limite **global** e o de **IP** vêm primeiro e param ao negar: quem já foi barrado não gasta o balde de ninguém;
   - o balde por **e-mail/conta** só conta depois que o **captcha** passou (plugin `identity-limit`, depois do captcha): um anônimo sem token não trava o login de outra pessoa;
-  - `otp-verify` (sem captcha) ainda conta por e-mail: um anônimo consegue esgotar as 10 tentativas por hora de um e-mail. **Decisão pendente do dono:** trocar a chave para e-mail+IP (o atacante só trava a si mesmo; as 5 tentativas por código e os 3 códigos por 15 min continuam limitando o chute);
+  - `otp-verify` (sem captcha) conta por **e-mail+IP** (10 por hora) e por IP (30 por hora), e não só por e-mail: assim um anônimo só esgota o próprio balde, nunca o da vítima. A adivinhação segue limitada pelos 5 erros por código e pelos 3 códigos por 15 min por e-mail. Risco aceito: 5 erros ainda invalidam o código vigente (regra do Better Auth, 5.2); a vítima pede outro, com captcha;
   - o teto diário de códigos é checado antes do captcha e do envio (resposta 429 honesta), e consumido só quando o e-mail realmente sai.
 - IP do cliente: só pelo header confiável da plataforma (na Netlify, `x-nf-client-connection-ip`; confirme na documentação). Nunca use o `X-Forwarded-For` cru, que o atacante pode forjar.
 

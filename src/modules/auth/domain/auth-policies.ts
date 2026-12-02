@@ -9,6 +9,12 @@ const BY_PATH: Record<string, AuthPolicy> = {
   "/two-factor/verify-totp": { policy: "admin-second-factor", ids: ["ip"] },
   "/two-factor/verify-backup-code": { policy: "admin-second-factor", ids: ["ip"] },
   "/passkey/verify-authentication": { policy: "admin-second-factor", ids: ["ip"] },
+  // Conferem a senha: com uma sessão roubada seriam um oráculo de senha fora do `admin-login`.
+  "/change-password": { policy: "admin-second-factor", ids: ["ip"] },
+  "/two-factor/enable": { policy: "admin-second-factor", ids: ["ip"] },
+  "/two-factor/disable": { policy: "admin-second-factor", ids: ["ip"] },
+  "/two-factor/get-totp-uri": { policy: "admin-second-factor", ids: ["ip"] },
+  "/two-factor/generate-backup-codes": { policy: "admin-second-factor", ids: ["ip"] },
 };
 
 const GLOBAL: AuthPolicy = { policy: "global", ids: ["ip"] };

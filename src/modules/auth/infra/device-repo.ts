@@ -19,9 +19,12 @@ export interface DeviceRepo {
   findUserByEmail(
     email: string,
   ): Promise<{ id: string; role: "CLIENT" | "BARBER" | "ADMIN"; email: string } | null>;
-  loadUser(
-    userId: string,
-  ): Promise<{ id: string; role: "CLIENT" | "BARBER" | "ADMIN"; email: string } | null>;
+  loadUser(userId: string): Promise<{
+    id: string;
+    role: "CLIENT" | "BARBER" | "ADMIN";
+    email: string;
+    twoFactorEnabled: boolean;
+  } | null>;
   /** Senha provisória trocada: o funcionário deixa de ser forçado a trocar. */
   clearMustChangePassword(userId: string): Promise<void>;
 }
@@ -70,10 +73,21 @@ export function createDeviceRepo(db: Db): DeviceRepo {
     },
     async loadUser(userId) {
       const [row] = await db
-        .select({ id: s.user.id, role: s.user.role, email: s.user.email })
+        .select({
+          id: s.user.id,
+          role: s.user.role,
+          email: s.user.email,
+          twoFactorEnabled: s.user.twoFactorEnabled,
+        })
         .from(s.user)
         .where(eq(s.user.id, userId));
-      return row ? { ...row, role: row.role as "CLIENT" | "BARBER" | "ADMIN" } : null;
+      return row
+        ? {
+            ...row,
+            role: row.role as "CLIENT" | "BARBER" | "ADMIN",
+            twoFactorEnabled: row.twoFactorEnabled === true,
+          }
+        : null;
     },
   };
 }

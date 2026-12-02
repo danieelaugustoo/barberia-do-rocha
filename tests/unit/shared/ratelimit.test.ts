@@ -38,8 +38,9 @@ describe("tabela de políticas (05, 5.5)", () => {
       { by: "email", limit: 3, windowSeconds: 900, progressive: false },
       { by: "ip", limit: 10, windowSeconds: 3600, progressive: false },
     ]);
+    // Por e-mail+IP (não só por e-mail): um anônimo não esgota o balde da vítima de outro IP.
     expect(POLICIES["otp-verify"].rules).toEqual([
-      { by: "email", limit: 10, windowSeconds: 3600, progressive: false },
+      { by: "email-ip", limit: 10, windowSeconds: 3600, progressive: false },
       { by: "ip", limit: 30, windowSeconds: 3600, progressive: false },
     ]);
     expect(POLICIES["admin-login"].rules).toEqual([
@@ -65,6 +66,31 @@ describe("tabela de políticas (05, 5.5)", () => {
 });
 
 describe("RateLimiter.check", () => {
+  it("otp-verify: o balde é de e-mail+IP; outro IP (e variação de caixa do e-mail) tem o seu", async () => {
+    const { limiter } = make();
+    for (let i = 0; i < 10; i++)
+      expect((await limiter.check("otp-verify", email("v@x.com", "198.51.100.1"))).allowed).toBe(
+        true,
+      );
+    expect(
+      limited(await limiter.check("otp-verify", email("V@X.com", "198.51.100.1"))),
+    ).toBeGreaterThan(0);
+    // O mesmo e-mail, de outro IP, não é afetado pelo que o primeiro IP gastou.
+    expect((await limiter.check("otp-verify", email("v@x.com", "198.51.100.2"))).allowed).toBe(
+      true,
+    );
+  });
+
+  it("otp-verify sem e-mail é erro de configuração: falha fechada (503 no login)", async () => {
+    const errors: unknown[] = [];
+    const { limiter } = make({ onError: (e) => errors.push(e) });
+    expect(await limiter.check("otp-verify", { ip: "203.0.113.7" })).toEqual({
+      allowed: false,
+      reason: "UNAVAILABLE",
+    });
+    expect(String(errors[0])).toMatch(/email/);
+  });
+
   it("otp-request: 3 por e-mail passam, a 4ª é limitada, e o Retry-After diz a verdade", async () => {
     const { limiter, clock } = make();
     for (let i = 0; i < 3; i++)

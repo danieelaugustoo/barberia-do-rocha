@@ -27,7 +27,32 @@ const baseSchema = z.object({
   TURNSTILE_VERIFY_URL: optionalText,
   // Só E2E/teste offline: a checagem de senha vazada (HIBP) consulta a internet.
   TEST_SKIP_PWNED_CHECK: optionalText,
+  // Sinais da plataforma (Netlify/Lambda): NODE_ENV tem padrão "development", então sozinho ele
+  // falharia aberto se faltasse no runtime.
+  NETLIFY: optionalText,
+  CONTEXT: optionalText,
+  AWS_LAMBDA_FUNCTION_NAME: optionalText,
 });
+
+type ProductionSignals = {
+  NODE_ENV?: string;
+  NETLIFY?: string;
+  CONTEXT?: string;
+  AWS_LAMBDA_FUNCTION_NAME?: string;
+};
+
+/**
+ * Produção ou parecido (previews também): NODE_ENV=production, ou qualquer sinal da plataforma.
+ * Falha fechado: na dúvida vale o regime estrito (nada de desvio de teste, tudo obrigatório).
+ */
+export function isProductionLike(env: ProductionSignals): boolean {
+  return (
+    env.NODE_ENV === "production" ||
+    Boolean(env.NETLIFY) ||
+    Boolean(env.AWS_LAMBDA_FUNCTION_NAME) ||
+    ["production", "deploy-preview", "branch-deploy"].includes(env.CONTEXT ?? "")
+  );
+}
 
 // Em produção, tudo que protege o login é obrigatório e nada de teste pode estar ligado.
 const REQUIRED_IN_PRODUCTION = [
@@ -41,7 +66,7 @@ const REQUIRED_IN_PRODUCTION = [
 const MIN_SECRET_LENGTH = 32;
 
 const schema = baseSchema.superRefine((env, ctx) => {
-  if (env.NODE_ENV !== "production") return;
+  if (!isProductionLike(env)) return;
   const fail = (path: string, message: string) =>
     ctx.addIssue({ code: "custom", path: [path], message });
   for (const name of REQUIRED_IN_PRODUCTION) if (!env[name]) fail(name, "obrigatória em produção");

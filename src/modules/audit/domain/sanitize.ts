@@ -1,4 +1,7 @@
-const SENSITIVE_KEY = /password|senha|token|secret|code|otp|cookie|authorization/i;
+// Senha, token, segredo, código, OTP, cookie, autorização, chaves, frase, assinatura, credencial e
+// o IP puro (que só entra na auditoria como HMAC).
+const SENSITIVE_KEY =
+  /password|senha|token|secret|code|otp|cookie|authorization|passphrase|pwd|api.?key|private.?key|signature|credential|^ip$|^ip.?address$/i;
 const REMOVED = "[removido]";
 const MAX_DEPTH = 10;
 export const MAX_AUDIT_BYTES = 20 * 1024;

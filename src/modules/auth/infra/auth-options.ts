@@ -101,7 +101,7 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
           }
         : {}),
       // IP só pelo header confiável da plataforma (nunca X-Forwarded-For cru).
-      ipAddress: { ipAddressHeaders: ["x-nf-client-connection-ip"] },
+      ipAddress: { ipAddressHeaders: ["x-nf-client-connection-ip"], disableIpTracking: true },
     },
     // O limite é nosso (Upstash, política por rota): o interno é em memória e não vale em serverless.
     rateLimit: { enabled: false },
@@ -169,6 +169,19 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
       additionalFields: { maxExpiresAt: { type: "date", required: false, input: false } },
     },
     hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/change-password") return;
+        const { currentPassword, newPassword } = (ctx.body ?? {}) as {
+          currentPassword?: unknown;
+          newPassword?: unknown;
+        };
+        // "Trocar" pela mesma senha só renovaria a sessão e apagaria a obrigação de troca.
+        if (typeof newPassword === "string" && newPassword === currentPassword)
+          throw new APIError("BAD_REQUEST", {
+            message: "A nova senha precisa ser diferente da atual.",
+            code: "PASSWORD_UNCHANGED",
+          });
+      }),
       // Falhas de login e mudanças de segurança de funcionários (auditoria e aviso por e-mail).
       after: createAuthMiddleware(async (ctx) => {
         if (!OBSERVED_PATHS.includes(ctx.path)) return;
@@ -192,6 +205,9 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
             data: {
               ...user,
               email: normalizeEmail(user.email),
+              // Nome e imagem só entram pelo cadastro (ProfileInput); o corpo do login não os define.
+              name: "",
+              image: null,
               // O servidor decide papel e status; nada vem do navegador.
               role: "CLIENT",
               status: "ACTIVE",
@@ -201,7 +217,7 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
       },
       session: {
         create: {
-          before: async (session) => {
+          before: async (session, ctx) => {
             // Lê direto do banco: o hook também roda fora de um endpoint (sem `ctx`).
             const [user] = await db
               .select({ role: schema.user.role, status: schema.user.status })
@@ -211,10 +227,34 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
             if (user.status !== "ACTIVE")
               throw new APIError("FORBIDDEN", { message: "Conta bloqueada." });
             const role = user.role as Role;
-            const { expiresAt, maxExpiresAt } = sessionTimes(role, deps.clock.now());
+            // Segunda camada do C1: mesmo com um código válido (era cliente quando pediu), a sessão
+            // de funcionário não nasce pelo caminho do código de e-mail.
+            if (role !== "CLIENT" && ctx?.path === "/sign-in/email-otp")
+              throw new APIError("UNAUTHORIZED", {
+                message: "Código incorreto.",
+                code: "INVALID_OTP",
+              });
             const now = deps.clock.now();
+            const times = sessionTimes(role, now);
+            // Sessão que SUBSTITUI outra (troca de senha, ativar 2FA) herda o início e o teto da
+            // antiga: senão a senha sozinha renovaria o frescor (step-up) e as 8 h.
+            const previous = ctx?.context?.session?.session as
+              { createdAt: Date; maxExpiresAt?: Date | null } | undefined;
+            const createdAt = previous?.createdAt ?? now;
+            const maxExpiresAt = previous ? (previous.maxExpiresAt ?? null) : times.maxExpiresAt;
+            const expiresAt =
+              maxExpiresAt && times.expiresAt > maxExpiresAt ? maxExpiresAt : times.expiresAt;
             return {
-              data: { ...session, createdAt: now, updatedAt: now, expiresAt, maxExpiresAt },
+              data: {
+                ...session,
+                createdAt,
+                updatedAt: now,
+                expiresAt,
+                maxExpiresAt,
+                // IP e User-Agent não ficam no banco (LGPD): o alerta de dispositivo lê o cabeçalho na hora.
+                ipAddress: null,
+                userAgent: null,
+              },
             };
           },
           // Depois do commit: dispositivo novo e auditoria do login de funcionário. O contexto do
@@ -223,6 +263,7 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
             await deps.staffEvents.sessionCreated({
               userId: session.userId,
               headers: ctx?.headers ?? ctx?.request?.headers,
+              path: ctx?.path,
             });
           },
         },
@@ -266,6 +307,13 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
         storeOTP: "hashed",
         async sendVerificationOTP({ email, otp, type }) {
           if (type !== "sign-in") return;
+          // Funcionário nunca entra por código de e-mail (sem senha, TOTP nem passkey): não se envia
+          // o código. A resposta ao navegador é a mesma de qualquer e-mail (anti-enumeração).
+          const [target] = await db
+            .select({ role: schema.user.role })
+            .from(schema.user)
+            .where(eq(schema.user.email, normalizeEmail(email)));
+          if (target && target.role !== "CLIENT") return;
           try {
             await deps.sendLoginCode(normalizeEmail(email), otp);
           } catch (error) {

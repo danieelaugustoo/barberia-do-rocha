@@ -17,6 +17,7 @@ export const copy = {
   passwordSaving: "Trocando…",
   passwordTooShort: "A nova senha precisa ter pelo menos 12 caracteres.",
   passwordMismatch: "As senhas não são iguais.",
+  passwordUnchanged: "A nova senha precisa ser diferente da atual.",
   passwordWrong: "A senha atual não confere.",
   passwordCompromised: "Essa senha apareceu em vazamentos. Escolha outra.",
 
