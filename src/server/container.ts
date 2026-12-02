@@ -1,6 +1,7 @@
 import "server-only";
 import { Redis } from "@upstash/redis";
 import { betterAuth } from "better-auth";
+import { requireSession } from "@/modules/auth/application/require-session";
 import { createAuthRouteHandler } from "@/modules/auth/application/auth-route";
 import {
   createLoginCodeGate,
@@ -8,10 +9,12 @@ import {
   OTP_DAILY_CAP_DEFAULT,
 } from "@/modules/auth/application/login-code";
 import { authOptions } from "@/modules/auth/infra/auth-options";
+import { createSessionRepo } from "@/modules/auth/infra/session-repo";
 import { db } from "@/shared/db/client";
 import { settings } from "@/shared/db/schema";
 import { createEmailSender } from "@/shared/email";
 import { env } from "@/shared/env";
+import { createRouteFactory } from "@/shared/http/route-core";
 import { createLogger } from "@/shared/logger";
 import { MemoryRedis, RateLimiter, UpstashRedisAdapter, type RedisLike } from "@/shared/ratelimit";
 import { systemClock } from "@/shared/time/clock";
@@ -75,7 +78,27 @@ function build() {
     newRequestId: () => crypto.randomUUID(),
     loginCodeGate,
   });
-  return { auth, limiter, logger, clock, emailSender, handleAuthRequest };
+  const sessionRepo = createSessionRepo(db);
+  const sessionDeps = { auth, repo: sessionRepo, clock };
+  const withRoute = createRouteFactory({
+    requireSession: (headers, opts) => requireSession(headers, opts, sessionDeps),
+    limiter,
+    clock,
+    logger,
+    appOrigin: new URL(appUrl).origin,
+    newRequestId: () => crypto.randomUUID(),
+  });
+  return {
+    auth,
+    limiter,
+    logger,
+    clock,
+    emailSender,
+    handleAuthRequest,
+    withRoute,
+    sessionDeps,
+    revokeAllSessions: sessionRepo.revokeAllSessions,
+  };
 }
 
 let instance: ReturnType<typeof build> | undefined;

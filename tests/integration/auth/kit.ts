@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { betterAuth } from "better-auth";
+import { testUtils } from "better-auth/plugins";
 import { createAuthRouteHandler } from "@/modules/auth/application/auth-route";
 import { createLoginCodeGate, createLoginCodeSender } from "@/modules/auth/application/login-code";
 import { authOptions } from "@/modules/auth/infra/auth-options";
@@ -65,15 +66,18 @@ export async function createAuthKit(
   const getDailyCap = async () => opts.dailyCap ?? 40;
   const sendLoginCode = createLoginCodeSender({ emailSender, limiter, getDailyCap, logger, clock });
   const loginCodeGate = createLoginCodeGate({ limiter, getDailyCap, clock });
+  const base = authOptions(db, {
+    sendLoginCode,
+    production: opts.production ?? false,
+    appUrl: APP_URL,
+    turnstile: { secretKey: "t".repeat(20), verifyUrl: captchaStub.url },
+    clock,
+    otpExpiresIn: opts.otpExpiresIn,
+  });
+  // `testUtils` cria sessões reais (passando pelos mesmos hooks) sem o fluxo de e-mail; só em teste.
   const auth = betterAuth({
-    ...authOptions(db, {
-      sendLoginCode,
-      production: opts.production ?? false,
-      appUrl: APP_URL,
-      turnstile: { secretKey: "t".repeat(20), verifyUrl: captchaStub.url },
-      clock,
-      otpExpiresIn: opts.otpExpiresIn,
-    }),
+    ...base,
+    plugins: [...base.plugins, testUtils()],
     secret: TEST_SECRET,
     baseURL: APP_URL,
   });
@@ -112,8 +116,17 @@ export async function createAuthKit(
     return { res, code: /\b(\d{6})\b/.exec(emailSender.last(email)?.text ?? "")?.[1] };
   }
 
+  /** Sessão real do Better Auth para um usuário existente; devolve os headers com o cookie assinado. */
+  async function login(userId: string): Promise<Headers> {
+    const ctx = (await auth.$context) as unknown as {
+      test: { login(o: { userId: string }): Promise<{ headers: Headers }> };
+    };
+    return (await ctx.test.login({ userId })).headers;
+  }
+
   return {
     auth,
+    login,
     clock,
     redis,
     emailSender,

@@ -1,15 +1,18 @@
 import { passkey } from "@better-auth/passkey";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin, captcha, emailOTP, haveIBeenPwned, twoFactor } from "better-auth/plugins";
+import * as schema from "@/shared/db/schema";
 import { DomainError } from "@/shared/errors";
 import type { Clock } from "@/shared/time";
 import { normalizeEmail } from "../domain/email";
 import { sessionTimes } from "../domain/session-policy";
 import type { Role } from "../domain/session-types";
 
-type AdapterDb = Parameters<typeof drizzleAdapter>[0];
+type AuthDb = NodePgDatabase<typeof schema>;
 
 const APP_NAME = "Barbearia do Rocha";
 const THIRTY_DAYS = 30 * 24 * 3600;
@@ -53,7 +56,7 @@ function toApiError(error: unknown): never {
  * (db/better-auth.config.ts) e o app usarem a mesma configuração.
  * Campos sensíveis do usuário têm `input: false`: o cliente nunca os define (05, 5.3).
  */
-export function authOptions(db: AdapterDb, deps: AuthDeps) {
+export function authOptions(db: AuthDb, deps: AuthDeps) {
   const appHost = new URL(deps.appUrl).hostname;
   return {
     appName: APP_NAME,
@@ -135,14 +138,21 @@ export function authOptions(db: AdapterDb, deps: AuthDeps) {
       },
       session: {
         create: {
-          before: async (session, ctx) => {
-            const user = await ctx?.context.internalAdapter.findUserById(session.userId);
+          before: async (session) => {
+            // Lê direto do banco: o hook também roda fora de um endpoint (sem `ctx`).
+            const [user] = await db
+              .select({ role: schema.user.role, status: schema.user.status })
+              .from(schema.user)
+              .where(eq(schema.user.id, session.userId));
             if (!user) throw new APIError("UNAUTHORIZED", { message: "Conta não encontrada." });
-            if ((user as { status?: string }).status !== "ACTIVE")
+            if (user.status !== "ACTIVE")
               throw new APIError("FORBIDDEN", { message: "Conta bloqueada." });
-            const role = ((user as { role?: string }).role ?? "CLIENT") as Role;
+            const role = user.role as Role;
             const { expiresAt, maxExpiresAt } = sessionTimes(role, deps.clock.now());
-            return { data: { ...session, expiresAt, maxExpiresAt } };
+            const now = deps.clock.now();
+            return {
+              data: { ...session, createdAt: now, updatedAt: now, expiresAt, maxExpiresAt },
+            };
           },
         },
       },
