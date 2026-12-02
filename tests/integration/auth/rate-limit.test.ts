@@ -85,4 +85,13 @@ describe("limites do login (05, 5.5)", () => {
     );
     expect(res.status).toBe(400);
   });
+
+  it("caminho sem política própria cai no limite global por IP (100/min)", async () => {
+    kit = await createAuthKit();
+    const hit = () => kit!.post("/get-session-inexistente", {}, { ip: "203.0.113.30" });
+    for (let i = 0; i < 100; i++) expect((await hit()).status).not.toBe(429);
+    const res = await hit();
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
 });

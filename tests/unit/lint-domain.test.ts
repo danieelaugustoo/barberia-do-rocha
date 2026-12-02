@@ -52,3 +52,49 @@ describe("eslint: domain/ é puro", () => {
     expect(await errors(ok)).toEqual([]);
   });
 });
+
+describe("eslint: app/ e components/ não tocam o banco nem o interior dos módulos (02, 2.2)", () => {
+  it.each([
+    [
+      "cliente do banco em rota",
+      'import { db } from "@/shared/db/client";\nexport const d = db;',
+      "src/app/x/route.ts",
+    ],
+    [
+      "schema do banco em rota",
+      'import { user } from "@/shared/db/schema";\nexport const u = user;',
+      "src/app/x/route.ts",
+    ],
+    [
+      "índice do banco em rota",
+      'import { db } from "@/shared/db";\nexport const d = db;',
+      "src/app/x/route.ts",
+    ],
+    [
+      "banco em componente",
+      'import { db } from "@/shared/db/client";\nexport const d = db;',
+      "src/components/x.tsx",
+    ],
+    [
+      "application de um módulo",
+      'import { x } from "@/modules/clients/application/complete-profile";\nexport const v = x;',
+      "src/app/x/route.ts",
+    ],
+    [
+      "infra de um módulo",
+      'import { x } from "@/modules/clients/infra/client-repo";\nexport const v = x;',
+      "src/app/x/route.ts",
+    ],
+  ])("recusa %s", async (_nome, code, file) => {
+    expect(await errors(code, file)).toContain("no-restricted-imports");
+  });
+
+  it("aceita o índice do módulo e o ponto de entrada do servidor", async () => {
+    expect(
+      await errors(
+        'import { ProfileInput } from "@/modules/clients";\nimport { withRoute } from "@/server/route";\nexport const v = [ProfileInput, withRoute];',
+        "src/app/x/route.ts",
+      ),
+    ).toEqual([]);
+  });
+});

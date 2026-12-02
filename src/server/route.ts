@@ -18,3 +18,9 @@ export function withRoute<
     return getContainer().withRoute(config, handler)(req);
   };
 }
+
+/** Casos de uso já ligados ao banco, para as rotas (import dinâmico pelo mesmo motivo). */
+export async function services() {
+  const { getContainer } = await import("./container");
+  return getContainer().services;
+}

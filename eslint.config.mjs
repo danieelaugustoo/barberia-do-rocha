@@ -137,6 +137,11 @@ const eslintConfig = defineConfig([
               ],
               message: "app/ e components/ usam o módulo só pelo index.ts (02, 2.2).",
             },
+            {
+              group: ["@/shared/db", "@/shared/db/*"],
+              message:
+                "app/ e components/ nunca acessam o banco: leitura e escrita passam pelo módulo (02, 2.2).",
+            },
           ],
         },
       ],

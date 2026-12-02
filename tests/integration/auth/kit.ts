@@ -2,6 +2,11 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { betterAuth } from "better-auth";
 import { testUtils } from "better-auth/plugins";
+import { requireSession } from "@/modules/auth/application/require-session";
+import { completeProfile } from "@/modules/clients";
+import { createClientRepo } from "@/modules/clients/infra/client-repo";
+import { createSessionRepo } from "@/modules/auth/infra/session-repo";
+import { createRouteFactory } from "@/shared/http/route-core";
 import { createAuthRouteHandler } from "@/modules/auth/application/auth-route";
 import { createLoginCodeGate, createLoginCodeSender } from "@/modules/auth/application/login-code";
 import { authOptions } from "@/modules/auth/infra/auth-options";
@@ -124,9 +129,28 @@ export async function createAuthKit(
     return (await ctx.test.login({ userId })).headers;
   }
 
+  /** O mesmo que o container do app entrega às rotas, ligado ao banco de teste e ao relógio do kit. */
+  const sessionDeps = { auth, repo: createSessionRepo(db), clock };
+  const container = {
+    withRoute: createRouteFactory({
+      requireSession: (headers, o) => requireSession(headers, o, sessionDeps),
+      limiter,
+      clock,
+      logger,
+      appOrigin: APP_URL,
+      newRequestId: () => "req-test",
+    }),
+    services: {
+      completeProfile: (
+        ...args: Parameters<typeof completeProfile> extends [unknown, ...infer R] ? R : never
+      ) => completeProfile({ repo: createClientRepo(db) }, ...args),
+    },
+  };
+
   return {
     auth,
     login,
+    container,
     clock,
     redis,
     emailSender,

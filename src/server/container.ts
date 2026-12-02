@@ -2,6 +2,8 @@ import "server-only";
 import { Redis } from "@upstash/redis";
 import { betterAuth } from "better-auth";
 import { requireSession } from "@/modules/auth/application/require-session";
+import { completeProfile } from "@/modules/clients";
+import { createClientRepo } from "@/modules/clients/infra/client-repo";
 import { createAuthRouteHandler } from "@/modules/auth/application/auth-route";
 import {
   createLoginCodeGate,
@@ -79,6 +81,7 @@ function build() {
     loginCodeGate,
   });
   const sessionRepo = createSessionRepo(db);
+  const clientRepo = createClientRepo(db);
   const sessionDeps = { auth, repo: sessionRepo, clock };
   const withRoute = createRouteFactory({
     requireSession: (headers, opts) => requireSession(headers, opts, sessionDeps),
@@ -96,6 +99,11 @@ function build() {
     emailSender,
     handleAuthRequest,
     withRoute,
+    services: {
+      completeProfile: (
+        ...args: Parameters<typeof completeProfile> extends [unknown, ...infer R] ? R : never
+      ) => completeProfile({ repo: clientRepo }, ...args),
+    },
     sessionDeps,
     revokeAllSessions: sessionRepo.revokeAllSessions,
   };
