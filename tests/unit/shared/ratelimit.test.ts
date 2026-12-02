@@ -197,6 +197,18 @@ describe("RateLimiter.consumeDaily (teto diário de códigos)", () => {
   });
 });
 
+describe("RateLimiter.peekDaily (olhar o teto sem gastar)", () => {
+  it("não consome e acusa esgotado só quando o teto foi atingido", async () => {
+    const { limiter } = make();
+    expect(await limiter.peekDaily("otp", 2)).toEqual({ exhausted: false, used: 0 });
+    await limiter.consumeDaily("otp", 2);
+    expect(await limiter.peekDaily("otp", 2)).toEqual({ exhausted: false, used: 1 });
+    await limiter.consumeDaily("otp", 2);
+    expect(await limiter.peekDaily("otp", 2)).toEqual({ exhausted: true, used: 2 });
+    expect(await limiter.peekDaily("otp", 2)).toEqual({ exhausted: true, used: 2 });
+  });
+});
+
 describe("MemoryRedis e UpstashRedisAdapter", () => {
   it("expira por relógio e responde ttl como o Redis (-2 ausente, -1 sem expiração)", async () => {
     const clock = manualClock(START);

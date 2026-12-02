@@ -101,4 +101,11 @@ export class RateLimiter {
     if (used === 1) await this.deps.redis.expire(key, 36 * 3600);
     return { allowed: used <= cap, used };
   }
+
+  /** Olha o contador do dia sem gastar: serve para recusar com honestidade antes do trabalho caro. */
+  async peekDaily(name: string, cap: number): Promise<{ exhausted: boolean; used: number }> {
+    const used =
+      (await this.deps.redis.get(`cap:${name}:${toLocalDate(this.deps.clock.now())}`)) ?? 0;
+    return { exhausted: used >= cap, used };
+  }
 }

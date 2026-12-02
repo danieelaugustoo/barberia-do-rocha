@@ -68,3 +68,9 @@ export function formatDateLong(instant: Date): string {
 export function formatTime(instant: Date): string {
   return toLocalTime(instant);
 }
+
+/** Segundos até a próxima meia-noite de São Paulo (quando o teto diário recomeça). */
+export function secondsUntilNextLocalDay(now: Date): number {
+  const nextMidnight = localToUtc(addDays(toLocalDate(now), 1), "00:00");
+  return Math.ceil((nextMidnight.getTime() - now.getTime()) / 1000);
+}

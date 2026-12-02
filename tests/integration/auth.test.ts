@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { beforeEach, describe, expect, it } from "vitest";
-import { authOptions } from "@/modules/auth/infra/auth-options";
+import { authOptions, STUB_DEPS } from "@/modules/auth/infra/auth-options";
 import * as s from "@/shared/db/schema";
 import { db, resetDb } from "./helpers";
 
@@ -10,7 +10,7 @@ const TEST_PASSWORD = "p".repeat(20);
 
 // Instância real do Better Auth sobre o banco de teste, com a MESMA configuração do app.
 const auth = betterAuth({
-  ...authOptions(db),
+  ...authOptions(db, STUB_DEPS),
   secret: TEST_SECRET,
   baseURL: "http://localhost:3100",
 });
@@ -81,6 +81,6 @@ describe("plugin admin: só o que o produto usa fica no ar (05, 5.3 e 5.7)", () 
 
 describe("senha de admin", () => {
   it("C1: bloqueia senha vazada (Have I Been Pwned) no plugin de senhas", () => {
-    expect(authOptions(db).plugins.map((p) => p.id)).toContain("have-i-been-pwned");
+    expect(authOptions(db, STUB_DEPS).plugins.map((p) => p.id)).toContain("have-i-been-pwned");
   });
 });

@@ -19,6 +19,7 @@ const TABLES = [
   "schedule_blocks",
   "services",
   "barbers",
+  "known_devices",
   "two_factor",
   "passkey",
   "session",

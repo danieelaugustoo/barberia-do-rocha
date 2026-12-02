@@ -6,6 +6,7 @@ import {
   formatDateLong,
   formatTime,
   localToUtc,
+  secondsUntilNextLocalDay,
   timeToMinutes,
   toLocalDate,
   toLocalTime,
@@ -49,5 +50,13 @@ describe("tempo no fuso de São Paulo", () => {
 
   it("relógio fixo", () => {
     expect(fixedClock("2027-01-15T12:00:00Z").now().toISOString()).toBe("2027-01-15T12:00:00.000Z");
+  });
+});
+
+describe("secondsUntilNextLocalDay (reinício do teto diário)", () => {
+  it("conta até a próxima meia-noite de São Paulo, não de UTC", () => {
+    expect(secondsUntilNextLocalDay(new Date("2027-01-15T15:00:00Z"))).toBe(12 * 3600); // 12:00 local
+    expect(secondsUntilNextLocalDay(new Date("2027-01-16T02:59:59Z"))).toBe(1); // 23:59:59 local
+    expect(secondsUntilNextLocalDay(new Date("2027-01-16T03:00:00Z"))).toBe(24 * 3600); // 00:00 local
   });
 });

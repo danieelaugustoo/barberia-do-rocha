@@ -1,0 +1,131 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { betterAuth } from "better-auth";
+import { createAuthRouteHandler } from "@/modules/auth/application/auth-route";
+import { createLoginCodeGate, createLoginCodeSender } from "@/modules/auth/application/login-code";
+import { authOptions } from "@/modules/auth/infra/auth-options";
+import { FakeEmailSender } from "@/shared/email";
+import { RateLimiter, type RedisLike } from "@/shared/ratelimit";
+import { manualClock, MemoryRedis } from "../../helpers/fake-redis";
+import { db } from "../helpers";
+
+// Valores de teste gerados em tempo de execução: sem string literal parecida com credencial.
+export const TEST_SECRET = "s".repeat(40);
+export const APP_URL = "http://localhost:3100";
+export const GOOD_TOKEN = "good-token";
+const HMAC = "h".repeat(40);
+
+/** Servidor local que imita o siteverify do Turnstile: só GOOD_TOKEN passa. */
+export async function startCaptchaStub(
+  reply: { hostname?: string; action?: string } = {},
+): Promise<{ url: string; server: Server; calls: () => number }> {
+  let calls = 0;
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      calls += 1;
+      const body = JSON.parse(raw || "{}") as { response?: string };
+      const ok = body.response === GOOD_TOKEN;
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          success: ok,
+          hostname: reply.hostname ?? "localhost",
+          action: reply.action ?? "login",
+        }),
+      );
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}/siteverify`, server, calls: () => calls };
+}
+
+export async function createAuthKit(
+  opts: {
+    redis?: RedisLike;
+    production?: boolean;
+    otpExpiresIn?: number;
+    dailyCap?: number;
+    captchaReply?: { hostname?: string; action?: string };
+  } = {},
+) {
+  const captchaStub = await startCaptchaStub(opts.captchaReply);
+  const clock = manualClock("2027-01-15T15:00:00Z");
+  const redis = opts.redis ?? new MemoryRedis(clock);
+  const emailSender = new FakeEmailSender();
+  const limiter = new RateLimiter({ redis, clock, hmacSecret: HMAC });
+  const logs: unknown[] = [];
+  const logger = {
+    info: (o: unknown) => void logs.push(o),
+    warn: (o: unknown) => void logs.push(o),
+    error: (o: unknown) => void logs.push(o),
+  };
+  const getDailyCap = async () => opts.dailyCap ?? 40;
+  const sendLoginCode = createLoginCodeSender({ emailSender, limiter, getDailyCap, logger, clock });
+  const loginCodeGate = createLoginCodeGate({ limiter, getDailyCap, clock });
+  const auth = betterAuth({
+    ...authOptions(db, {
+      sendLoginCode,
+      production: opts.production ?? false,
+      appUrl: APP_URL,
+      turnstile: { secretKey: "t".repeat(20), verifyUrl: captchaStub.url },
+      clock,
+      otpExpiresIn: opts.otpExpiresIn,
+    }),
+    secret: TEST_SECRET,
+    baseURL: APP_URL,
+  });
+  const handle = createAuthRouteHandler({
+    auth,
+    limiter,
+    logger,
+    newRequestId: () => "req-test",
+    loginCodeGate,
+  });
+
+  async function post(
+    path: string,
+    body: unknown,
+    o: { ip?: string; token?: string | null; cookie?: string } = {},
+  ) {
+    const headers: Record<string, string> = {
+      "content-type": "application/json",
+      origin: APP_URL,
+    };
+    if (o.ip) headers["x-nf-client-connection-ip"] = o.ip;
+    if (o.token !== null) headers["x-captcha-response"] = o.token ?? GOOD_TOKEN;
+    if (o.cookie) headers.cookie = o.cookie;
+    return handle(
+      new Request(`${APP_URL}/api/auth${path}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+
+  /** Pede o código e devolve o que chegou no "e-mail". */
+  async function requestCode(email: string, o: { ip?: string } = {}) {
+    const res = await post("/email-otp/send-verification-otp", { email, type: "sign-in" }, o);
+    return { res, code: /\b(\d{6})\b/.exec(emailSender.last(email)?.text ?? "")?.[1] };
+  }
+
+  return {
+    auth,
+    clock,
+    redis,
+    emailSender,
+    logs,
+    captchaStub,
+    post,
+    requestCode,
+    stop: () => new Promise<void>((r) => captchaStub.server.close(() => r())),
+  };
+}
+export type AuthKit = Awaited<ReturnType<typeof createAuthKit>>;
+
+export function cookiesOf(res: Response): string[] {
+  return res.headers.getSetCookie();
+}

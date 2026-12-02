@@ -3,6 +3,6 @@
 //     --output src/shared/db/schema/auth.ts -y
 // O adaptador não conecta em nada durante a geração, por isso o `db` é um stub.
 import { betterAuth } from "better-auth";
-import { authOptions } from "../src/modules/auth/infra/auth-options";
+import { authOptions, STUB_DEPS } from "../src/modules/auth/infra/auth-options";
 
-export const auth = betterAuth(authOptions({} as never));
+export const auth = betterAuth(authOptions({} as never, STUB_DEPS));
