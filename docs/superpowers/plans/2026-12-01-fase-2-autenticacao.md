@@ -108,8 +108,8 @@ tests/unit/**  tests/integration/auth/**  tests/e2e/auth.spec.ts  tests/helpers/
   - `hmacHex(secret: string, value: string): string` (SHA-256, hex);
   - `normalizeEmail(raw: string): string` (NFKC, minúsculas, trim);
   - em `session-types.ts`: `type StaffRole = "BARBER" | "ADMIN"`; `type Role = "CLIENT" | StaffRole`; `type AuthedSession = { sessionId: string; userId: string; email: string; name: string; role: Role; profileComplete: boolean; fresh: boolean; enrolled: boolean }`; `type SessionOpts = { roles?: Role[]; allowIncompleteProfile?: boolean; allowUnenrolledStaff?: boolean; fresh?: boolean }` (exportados por `src/modules/auth/index.ts`);
-  - `sessionTimes(role: Role, now: Date): { expiresAt: Date; maxExpiresAt: Date }` (cliente: +30 dias nos dois; staff: `expiresAt` +30 min, `maxExpiresAt` +8 h);
-  - `slideSession(input: { role: Role; now: Date; expiresAt: Date; maxExpiresAt: Date }): { status: "EXPIRED" } | { status: "OK"; expiresAt: Date; changed: boolean }` (`changed` só quando o ganho é ≥ 1 min no staff e ≥ 1 dia no cliente, para não gravar a cada requisição; nunca passa de `maxExpiresAt`).
+  - `sessionTimes(role: Role, now: Date): { expiresAt: Date; maxExpiresAt: Date | null }` (cliente: `expiresAt` +30 dias e **`maxExpiresAt` nulo**, sem teto absoluto, porque a sessão é renovada com o uso; staff: `expiresAt` +30 min, `maxExpiresAt` +8 h);
+  - `slideSession(input: { role: Role; now: Date; expiresAt: Date; maxExpiresAt: Date | null }): { status: "EXPIRED" } | { status: "OK"; expiresAt: Date; changed: boolean }` (`changed` só quando o ganho é ≥ 1 min no staff e ≥ 1 dia no cliente, para não gravar a cada requisição; nunca passa de `maxExpiresAt`).
 
 - [ ] **Step 1: Testes que falham.**
   - `clientIp`: header válido IPv4 e IPv6 → o valor; header ausente → `null`; `"1.2.3.4, 5.6.7.8"` → `null`; `"nao-e-ip"` → `null`; **Review Focus 5**: com `x-forwarded-for: 9.9.9.9` e sem o header da Netlify → `null`.
@@ -225,7 +225,7 @@ tests/unit/**  tests/integration/auth/**  tests/e2e/auth.spec.ts  tests/helpers/
   - `src/app/api/dev/turnstile-verify/route.ts`: responde `{ success: true }` para o token `"stub-token"` e `{ success: false }` para o resto; devolve **404 em produção**.
 
 - [ ] **Step 1: Testes que falham** (integração, banco real, `FakeEmailSender`, `MemoryRedis`, `siteVerifyURLOverride` apontando para um servidor HTTP local de teste):
-  - **Login**: pedir código para `novo@example.com` (com o header `x-captcha-response: stub-token`) → 200; o `FakeEmailSender` recebeu 1 e-mail com 6 dígitos; entrar com o código → 200 e `Set-Cookie`; o usuário criado tem `role CLIENT` e `status ACTIVE` (mesmo se o corpo mandar `role: "ADMIN"`); a sessão tem `maxExpiresAt` = +30 dias.
+  - **Login**: pedir código para `novo@example.com` (com o header `x-captcha-response: stub-token`) → 200; o `FakeEmailSender` recebeu 1 e-mail com 6 dígitos; entrar com o código → 200 e `Set-Cookie`; o usuário criado tem `role CLIENT` e `status ACTIVE` (mesmo se o corpo mandar `role: "ADMIN"`); a sessão tem `maxExpiresAt` nulo (cliente não tem teto absoluto).
   - **Código** (05, 5.13): errado 5 vezes → o 6º, com o código **certo**, é recusado; reuso do mesmo código → recusado; código expirado (instância com `ttl.otpExpiresIn: 1` e espera de 1,1 s) → recusado; pedir um código novo invalida o anterior.
   - **Review Focus 6**: resposta de "pedir código" para e-mail já cadastrado e para e-mail novo têm **o mesmo status e o mesmo corpo**; `POST /sign-up/email` → 4xx e nenhum usuário criado.
   - **CAPTCHA**: sem o header → 4xx e **nenhum e-mail enviado**; token inválido → 4xx.
