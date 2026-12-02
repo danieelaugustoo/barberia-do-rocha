@@ -2,6 +2,7 @@ export type PolicyName =
   | "otp-request"
   | "otp-verify"
   | "admin-login"
+  | "admin-second-factor"
   | "booking"
   | "profile"
   | "sensitive"
@@ -36,6 +37,8 @@ export const POLICIES: Record<PolicyName, { failClosed: boolean; rules: PolicyRu
     failClosed: true,
     rules: [rule("account", 5, 900, true), rule("ip", 5, 900, true)],
   },
+  // TOTP, código de recuperação e passkey: não há e-mail no corpo; a trava por conta é do Better Auth.
+  "admin-second-factor": { failClosed: true, rules: [rule("ip", 10, 900, true)] },
   booking: { failClosed: false, rules: [rule("user", 10, HOUR)] },
   profile: { failClosed: false, rules: [rule("user", 10, HOUR)] },
   sensitive: { failClosed: false, rules: [rule("user", 3, 86400)] },

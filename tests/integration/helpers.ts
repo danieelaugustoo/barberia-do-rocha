@@ -85,3 +85,33 @@ export function appointmentValues(b: Basics, startIso: string, endIso: string, o
     ...over,
   };
 }
+
+/** Roda `fn` com os privilégios de um papel do app (SET ROLE no superusuário de teste). */
+export async function asRole<T>(
+  role: string,
+  fn: (c: import("pg").Client) => Promise<T>,
+): Promise<T> {
+  const { Client } = await import("pg");
+  const c = new Client({ connectionString: testDatabaseUrl() });
+  await c.connect();
+  try {
+    await c.query(`SET ROLE ${role}`);
+    return await fn(c);
+  } finally {
+    await c.end();
+  }
+}
+
+/** SQLSTATE do erro de uma consulta que deve falhar (undefined se não falhou). */
+export async function sqlCode(
+  c: import("pg").Client,
+  text: string,
+  params: unknown[] = [],
+): Promise<string | undefined> {
+  try {
+    await c.query(text, params);
+  } catch (e) {
+    return (e as { code?: string }).code;
+  }
+  return undefined;
+}

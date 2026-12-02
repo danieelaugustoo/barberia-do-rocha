@@ -31,7 +31,7 @@ describe("tabela de políticas (05, 5.5)", () => {
       .filter(([, p]) => p.failClosed)
       .map(([n]) => n)
       .sort();
-    expect(closed).toEqual(["admin-login", "otp-request", "otp-verify"]);
+    expect(closed).toEqual(["admin-login", "admin-second-factor", "otp-request", "otp-verify"]);
   });
   it("valores da especificação", () => {
     expect(POLICIES["otp-request"].rules).toEqual([
@@ -45,6 +45,9 @@ describe("tabela de políticas (05, 5.5)", () => {
     expect(POLICIES["admin-login"].rules).toEqual([
       { by: "account", limit: 5, windowSeconds: 900, progressive: true },
       { by: "ip", limit: 5, windowSeconds: 900, progressive: true },
+    ]);
+    expect(POLICIES["admin-second-factor"].rules).toEqual([
+      { by: "ip", limit: 10, windowSeconds: 900, progressive: true },
     ]);
     expect(POLICIES.booking.rules).toEqual([
       { by: "user", limit: 10, windowSeconds: 3600, progressive: false },

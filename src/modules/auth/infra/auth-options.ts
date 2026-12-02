@@ -39,7 +39,11 @@ export function authOptions(db: AdapterDb) {
         termsVersion: { type: "string", required: false, input: false },
         marketingOptIn: { type: "boolean", required: true, defaultValue: false, input: false },
         lastActivityAt: { type: "date", required: false, input: false },
+        mustChangePassword: { type: "boolean", required: true, defaultValue: false, input: false },
       },
+    },
+    session: {
+      additionalFields: { maxExpiresAt: { type: "date", required: false, input: false } },
     },
     plugins: [
       emailOTP({

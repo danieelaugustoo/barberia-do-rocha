@@ -36,6 +36,20 @@
       "when": 1796150837556,
       "tag": "0004_user_text_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796210128912,
+      "tag": "0005_auth_fase2",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796210129620,
+      "tag": "0006_known_devices_private",
+      "breakpoints": true
     }
   ]
 }

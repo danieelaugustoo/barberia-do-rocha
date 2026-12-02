@@ -42,6 +42,7 @@ export const user = pgTable(
     termsVersion: varchar("terms_version", { length: 20 }),
     marketingOptIn: boolean("marketing_opt_in").default(false).notNull(),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+    mustChangePassword: boolean("must_change_password").notNull().default(false),
   },
   (t) => [
     check("user_email_normalized", sql`${t.email} = lower(btrim(${t.email}))`),
@@ -70,6 +71,8 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     impersonatedBy: text("impersonated_by"),
+    /** Teto absoluto da sessão de funcionário (8 h). Nulo para cliente: renovada com o uso. */
+    maxExpiresAt: timestamp("max_expires_at", { withTimezone: true }),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 );
