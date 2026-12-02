@@ -15,7 +15,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed:base": "tsx db/seed/run.ts base",
-    "db:seed:dev": "tsx db/seed/run.ts dev"
+    "db:seed:dev": "tsx db/seed/run.ts dev",
+    "admin:create": "tsx scripts/admin-create.ts"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.29",
