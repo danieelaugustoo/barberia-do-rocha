@@ -1,0 +1,22 @@
+// Textos do cadastro, num só lugar para revisão de tom (07, 7.7).
+export const copy = {
+  title: "Complete seu cadastro",
+  pageTitle: "Cadastro",
+  intro: "Falta pouco: precisamos do seu nome e do seu WhatsApp para confirmar horários.",
+  nameLabel: "Nome",
+  nameInvalid: "Informe seu nome, com pelo menos 2 letras.",
+  phoneLabel: "WhatsApp",
+  phoneHelp: "Com DDD, por exemplo (11) 91234-5678.",
+  phoneInvalid: "Informe um celular com DDD, como (11) 91234-5678.",
+  terms: "Li e aceito os",
+  termsLink: "termos de uso",
+  and: "e a",
+  privacyLink: "política de privacidade",
+  termsRequired: "Aceite os termos de uso e a política de privacidade para continuar.",
+  marketing: "Quero receber novidades e promoções por e-mail",
+  submit: "Continuar",
+  submitting: "Salvando…",
+  rateLimited: "Muitas tentativas. Tente de novo em alguns minutos.",
+  unauthenticated: "Sua sessão acabou. Entre de novo para continuar.",
+  generic: "Não foi possível salvar. Tente de novo em instantes.",
+} as const;

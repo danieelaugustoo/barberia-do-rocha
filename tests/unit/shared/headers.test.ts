@@ -30,6 +30,20 @@ describe("buildSecurityHeaders", () => {
     expect(csp).toContain("form-action 'self'");
   });
 
+  it("Turnstile: libera challenges.cloudflare.com só em script-src, frame-src e connect-src", () => {
+    const csp = h["Content-Security-Policy"] ?? "";
+    const directive = (name: string) => csp.split("; ").find((d) => d.startsWith(`${name} `)) ?? "";
+    for (const name of ["script-src", "frame-src", "connect-src"])
+      expect(directive(name)).toContain("https://challenges.cloudflare.com");
+    expect(csp.match(/challenges\.cloudflare\.com/g)).toHaveLength(3);
+    // O nonce e o strict-dynamic continuam, e nada de unsafe-inline em script.
+    expect(directive("script-src")).toContain("'strict-dynamic'");
+    expect(directive("script-src")).toContain("'nonce-abc123'");
+    expect(directive("script-src")).not.toContain("'unsafe-inline'");
+    expect(directive("connect-src")).toContain("'self'");
+    expect(directive("frame-src")).toContain("'self'");
+  });
+
   it("atributos style inline passam (next/image, Radix), <style> exige nonce", () => {
     const csp = h["Content-Security-Policy"];
     expect(csp).toContain("style-src-attr 'unsafe-inline'");

@@ -92,6 +92,12 @@ describe("parseEnv em produção (fase 2)", () => {
     );
   });
 
+  it("recusa a chave de teste do CAPTCHA (`stub`) em produção", () => {
+    expect(messageOf({ ...PROD, NEXT_PUBLIC_TURNSTILE_SITE_KEY: "stub" })).toMatch(
+      /NEXT_PUBLIC_TURNSTILE_SITE_KEY/,
+    );
+  });
+
   it("fora de produção nada disso é obrigatório e o driver padrão é fake", () => {
     const env = parseEnv(VALID);
     expect(env.EMAIL_DRIVER).toBe("fake");

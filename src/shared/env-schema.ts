@@ -48,6 +48,8 @@ const schema = baseSchema.superRefine((env, ctx) => {
       fail(name, "obrigatória, com 32 caracteres ou mais");
   }
   if (env.EMAIL_DRIVER !== "resend") fail("EMAIL_DRIVER", "em produção só `resend`");
+  if (env.NEXT_PUBLIC_TURNSTILE_SITE_KEY === "stub")
+    fail("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "a chave de teste `stub` é proibida em produção");
   if (env.TURNSTILE_VERIFY_URL) fail("TURNSTILE_VERIFY_URL", "proibida em produção");
 });
 
