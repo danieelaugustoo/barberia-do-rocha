@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const optionalText = z.string().min(1).optional();
 
-const schema = z.object({
+const baseSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//),
   // Fases seguintes: viram obrigatórias quando forem usadas (10, 10.2).
@@ -21,6 +21,34 @@ const schema = z.object({
   NEXT_PUBLIC_SENTRY_DSN: optionalText,
   SENTRY_AUTH_TOKEN: optionalText,
   IP_HASH_SECRET: optionalText,
+  // Fase 2: e-mail (driver `resend` só na fase 4) e desvio de verificação do CAPTCHA (só em teste).
+  EMAIL_DRIVER: z.enum(["fake", "file", "resend"]).default("fake"),
+  EMAIL_OUTBOX_FILE: optionalText,
+  TURNSTILE_VERIFY_URL: optionalText,
+});
+
+// Em produção, tudo que protege o login é obrigatório e nada de teste pode estar ligado.
+const REQUIRED_IN_PRODUCTION = [
+  "BETTER_AUTH_URL",
+  "NEXT_PUBLIC_APP_URL",
+  "UPSTASH_REDIS_REST_URL",
+  "UPSTASH_REDIS_REST_TOKEN",
+  "TURNSTILE_SECRET_KEY",
+  "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
+] as const;
+const MIN_SECRET_LENGTH = 32;
+
+const schema = baseSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== "production") return;
+  const fail = (path: string, message: string) =>
+    ctx.addIssue({ code: "custom", path: [path], message });
+  for (const name of REQUIRED_IN_PRODUCTION) if (!env[name]) fail(name, "obrigatória em produção");
+  for (const name of ["BETTER_AUTH_SECRET", "IP_HASH_SECRET"] as const) {
+    if (!env[name] || env[name].length < MIN_SECRET_LENGTH)
+      fail(name, "obrigatória, com 32 caracteres ou mais");
+  }
+  if (env.EMAIL_DRIVER !== "resend") fail("EMAIL_DRIVER", "em produção só `resend`");
+  if (env.TURNSTILE_VERIFY_URL) fail("TURNSTILE_VERIFY_URL", "proibida em produção");
 });
 
 export type Env = z.infer<typeof schema>;

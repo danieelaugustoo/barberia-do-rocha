@@ -34,3 +34,63 @@ describe("parseEnv", () => {
     expect(env.NODE_ENV).toBe("test");
   });
 });
+
+describe("parseEnv em produção (fase 2)", () => {
+  const PROD = {
+    NODE_ENV: "production",
+    DATABASE_URL: "postgres://u:p@db.example.com:5432/app",
+    BETTER_AUTH_SECRET: "a".repeat(32),
+    BETTER_AUTH_URL: "https://barbearia.example.com",
+    NEXT_PUBLIC_APP_URL: "https://barbearia.example.com",
+    IP_HASH_SECRET: "b".repeat(32),
+    UPSTASH_REDIS_REST_URL: "https://redis.example.com",
+    UPSTASH_REDIS_REST_TOKEN: "t".repeat(20),
+    TURNSTILE_SECRET_KEY: "k".repeat(20),
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "s".repeat(20),
+    EMAIL_DRIVER: "resend",
+  };
+  const messageOf = (source: Record<string, string | undefined>) => {
+    try {
+      parseEnv(source);
+    } catch (e) {
+      return String(e);
+    }
+    return "";
+  };
+
+  it("aceita produção completa", () => {
+    expect(parseEnv(PROD).EMAIL_DRIVER).toBe("resend");
+  });
+
+  it("recusa produção sem os segredos de autenticação, citando só os nomes", () => {
+    const { IP_HASH_SECRET: _ip, UPSTASH_REDIS_REST_TOKEN: _tk, ...rest } = PROD;
+    const msg = messageOf(rest);
+    expect(msg).toMatch(/IP_HASH_SECRET/);
+    expect(msg).toMatch(/UPSTASH_REDIS_REST_TOKEN/);
+    expect(msg).not.toContain("a".repeat(32));
+  });
+
+  it("recusa segredo curto (31 caracteres) em produção", () => {
+    expect(messageOf({ ...PROD, BETTER_AUTH_SECRET: "a".repeat(31) })).toMatch(
+      /BETTER_AUTH_SECRET/,
+    );
+    expect(messageOf({ ...PROD, IP_HASH_SECRET: "b".repeat(31) })).toMatch(/IP_HASH_SECRET/);
+  });
+
+  it("recusa driver de e-mail fake ou file em produção", () => {
+    expect(messageOf({ ...PROD, EMAIL_DRIVER: "fake" })).toMatch(/EMAIL_DRIVER/);
+    expect(messageOf({ ...PROD, EMAIL_DRIVER: "file" })).toMatch(/EMAIL_DRIVER/);
+  });
+
+  it("recusa o desvio de verificação do CAPTCHA em produção", () => {
+    expect(messageOf({ ...PROD, TURNSTILE_VERIFY_URL: "http://127.0.0.1:9/verify" })).toMatch(
+      /TURNSTILE_VERIFY_URL/,
+    );
+  });
+
+  it("fora de produção nada disso é obrigatório e o driver padrão é fake", () => {
+    const env = parseEnv(VALID);
+    expect(env.EMAIL_DRIVER).toBe("fake");
+    expect(env.IP_HASH_SECRET).toBeUndefined();
+  });
+});
