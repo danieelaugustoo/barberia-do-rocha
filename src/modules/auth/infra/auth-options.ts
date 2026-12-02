@@ -1,6 +1,6 @@
 import { passkey } from "@better-auth/passkey";
 import type { BetterAuthOptions } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -10,8 +10,11 @@ import { DomainError } from "@/shared/errors";
 import type { AppLogger } from "@/shared/logger";
 import type { Clock } from "@/shared/time";
 import { normalizeEmail } from "../domain/email";
+import type { StaffEvents } from "../application/staff-events";
+import { NOOP_STAFF_EVENTS } from "../application/staff-events";
 import { CAPTCHA_PATHS } from "../domain/auth-policies";
 import { sessionTimes } from "../domain/session-policy";
+import { OBSERVED_PATHS } from "../domain/staff-events";
 import type { Role } from "../domain/session-types";
 
 type AuthDb = NodePgDatabase<typeof schema>;
@@ -30,6 +33,8 @@ export type AuthDeps = {
   turnstile: { secretKey: string; verifyUrl?: string };
   clock: Clock;
   otpExpiresIn?: number;
+  /** Alertas e auditoria de funcionários (dispositivo novo, mudanças de segurança, falhas de login). */
+  staffEvents: StaffEvents;
   /** Logger do app: o do Better Auth passa por ele, sem os argumentos. */
   logger: AppLogger;
   /** Limite por e-mail/conta, depois do captcha. Lança DomainError (429/503) se recusa. */
@@ -45,6 +50,7 @@ export const STUB_DEPS: AuthDeps = {
   clock: { now: () => new Date(0) },
   logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
   limitIdentity: async () => undefined,
+  staffEvents: NOOP_STAFF_EVENTS,
 };
 
 function toApiError(error: unknown, message = "Muitas tentativas. Tente mais tarde."): never {
@@ -159,6 +165,23 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
       freshAge: 600,
       additionalFields: { maxExpiresAt: { type: "date", required: false, input: false } },
     },
+    hooks: {
+      // Falhas de login e mudanças de segurança de funcionários (auditoria e aviso por e-mail).
+      after: createAuthMiddleware(async (ctx) => {
+        if (!OBSERVED_PATHS.includes(ctx.path)) return;
+        const returned = ctx.context.returned;
+        const failed = isAPIError(returned) || returned instanceof Error;
+        const body = (ctx.body ?? {}) as { email?: unknown };
+        await deps.staffEvents.endpointFinished({
+          path: ctx.path,
+          ok: !failed,
+          status: isAPIError(returned) ? returned.statusCode : failed ? 500 : 200,
+          userId: ctx.context.session?.user.id ?? ctx.context.newSession?.user.id ?? null,
+          email: typeof body.email === "string" ? body.email : null,
+          headers: ctx.headers ?? ctx.request?.headers,
+        });
+      }),
+    },
     databaseHooks: {
       user: {
         create: {
@@ -190,6 +213,14 @@ export function authOptions(db: AuthDb, deps: AuthDeps) {
             return {
               data: { ...session, createdAt: now, updatedAt: now, expiresAt, maxExpiresAt },
             };
+          },
+          // Depois do commit: dispositivo novo e auditoria do login de funcionário. O contexto do
+          // endpoint (e os cabeçalhos) só existe quando o login veio de uma requisição.
+          after: async (session, ctx) => {
+            await deps.staffEvents.sessionCreated({
+              userId: session.userId,
+              headers: ctx?.headers ?? ctx?.request?.headers,
+            });
           },
         },
       },

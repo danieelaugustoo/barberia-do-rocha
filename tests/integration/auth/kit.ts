@@ -9,11 +9,15 @@ import { createSessionRepo } from "@/modules/auth/infra/session-repo";
 import { createRouteFactory } from "@/shared/http/route-core";
 import { createAuthRouteHandler } from "@/modules/auth/application/auth-route";
 import { createLoginCodeGate, createLoginCodeSender } from "@/modules/auth/application/login-code";
+import { recordAudit } from "@/modules/audit";
+import { createEmailStaffNotifier, createStaffEvents } from "@/modules/auth";
+import { createDeviceRepo } from "@/modules/auth/infra/device-repo";
 import { createIdentityLimiter } from "@/modules/auth/application/identity-limit";
 import { authOptions } from "@/modules/auth/infra/auth-options";
 import { FakeEmailSender } from "@/shared/email";
 import { RateLimiter, type RedisLike } from "@/shared/ratelimit";
 import { manualClock, MemoryRedis } from "../../helpers/fake-redis";
+import * as s from "@/shared/db/schema";
 import { db } from "../helpers";
 
 // Valores de teste gerados em tempo de execução: sem string literal parecida com credencial.
@@ -72,6 +76,14 @@ export async function createAuthKit(
   const getDailyCap = async () => opts.dailyCap ?? 40;
   const sendLoginCode = createLoginCodeSender({ emailSender, limiter, getDailyCap, logger, clock });
   const loginCodeGate = createLoginCodeGate({ limiter, getDailyCap, clock });
+  const staffEvents = createStaffEvents({
+    devices: createDeviceRepo(db),
+    notifier: createEmailStaffNotifier({ emailSender, appUrl: APP_URL }),
+    audit: (entry) => recordAudit(db, entry, { hmacSecret: HMAC }),
+    hmacSecret: HMAC,
+    clock,
+    logger,
+  });
   const base = authOptions(db, {
     sendLoginCode,
     production: opts.production ?? false,
@@ -81,11 +93,14 @@ export async function createAuthKit(
     otpExpiresIn: opts.otpExpiresIn,
     logger,
     limitIdentity: createIdentityLimiter({ limiter }),
+    staffEvents,
   });
   // `testUtils` cria sessões reais (passando pelos mesmos hooks) sem o fluxo de e-mail; só em teste.
   const auth = betterAuth({
     ...base,
-    plugins: [...base.plugins, testUtils()],
+    // Sem a checagem de senha vazada (HIBP): ela consulta a rede, que o teste não toca. A
+    // configuração de produção segue com o plugin (há teste próprio que confere isso).
+    plugins: [...base.plugins.filter((p) => p.id !== "have-i-been-pwned"), testUtils()],
     secret: TEST_SECRET,
     baseURL: APP_URL,
   });
@@ -100,7 +115,7 @@ export async function createAuthKit(
   async function post(
     path: string,
     body: unknown,
-    o: { ip?: string; token?: string | null; cookie?: string } = {},
+    o: { ip?: string; token?: string | null; cookie?: string; userAgent?: string } = {},
   ) {
     const headers: Record<string, string> = {
       "content-type": "application/json",
@@ -109,6 +124,7 @@ export async function createAuthKit(
     if (o.ip) headers["x-nf-client-connection-ip"] = o.ip;
     if (o.token !== null) headers["x-captcha-response"] = o.token ?? GOOD_TOKEN;
     if (o.cookie) headers.cookie = o.cookie;
+    if (o.userAgent) headers["user-agent"] = o.userAgent;
     return handle(
       new Request(`${APP_URL}/api/auth${path}`, {
         method: "POST",
@@ -132,6 +148,36 @@ export async function createAuthKit(
     return (await ctx.test.login({ userId })).headers;
   }
 
+  /** Funcionário com senha (conta `credential`), como a CLI da Task 13 vai criar. */
+  async function seedStaff(o: {
+    email: string;
+    role: "ADMIN" | "BARBER";
+    password: string;
+    userId?: string;
+  }) {
+    const userId = o.userId ?? crypto.randomUUID();
+    const ctx = (await auth.$context) as unknown as {
+      password: { hash(p: string): Promise<string> };
+    };
+    const now = new Date();
+    await db.insert(s.user).values({
+      id: userId,
+      name: "Funcionário de Teste",
+      email: o.email,
+      emailVerified: true,
+      role: o.role,
+      profileCompletedAt: now,
+    });
+    await db.insert(s.account).values({
+      id: crypto.randomUUID(),
+      userId,
+      accountId: userId,
+      providerId: "credential",
+      password: await ctx.password.hash(o.password),
+    });
+    return userId;
+  }
+
   /** O mesmo que o container do app entrega às rotas, ligado ao banco de teste e ao relógio do kit. */
   const sessionDeps = { auth, repo: createSessionRepo(db), clock };
   const container = {
@@ -153,6 +199,7 @@ export async function createAuthKit(
   return {
     auth,
     login,
+    seedStaff,
     container,
     clock,
     redis,

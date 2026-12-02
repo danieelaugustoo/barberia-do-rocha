@@ -11,6 +11,9 @@ import {
   OTP_DAILY_CAP_DEFAULT,
 } from "@/modules/auth/application/login-code";
 import { createIdentityLimiter } from "@/modules/auth/application/identity-limit";
+import { recordAudit } from "@/modules/audit";
+import { createStaffEvents, createEmailStaffNotifier } from "@/modules/auth";
+import { createDeviceRepo } from "@/modules/auth/infra/device-repo";
 import { authOptions } from "@/modules/auth/infra/auth-options";
 import { createSessionRepo } from "@/modules/auth/infra/session-repo";
 import { db } from "@/shared/db/client";
@@ -59,6 +62,14 @@ function build() {
   const loginCodeGate = createLoginCodeGate({ limiter, getDailyCap, clock });
 
   const appUrl = env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const staffEvents = createStaffEvents({
+    devices: createDeviceRepo(db),
+    notifier: createEmailStaffNotifier({ emailSender, appUrl }),
+    audit: (entry) => recordAudit(db, entry, { hmacSecret }),
+    hmacSecret,
+    clock,
+    logger,
+  });
   const auth = betterAuth({
     ...authOptions(db, {
       sendLoginCode,
@@ -71,6 +82,7 @@ function build() {
       clock,
       logger,
       limitIdentity: createIdentityLimiter({ limiter }),
+      staffEvents,
     }),
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL ?? appUrl,
